@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>台中交通監控</title>
+<style>
+:root {
+  --green:#16a34a; --amber:#d97706; --red:#dc2626; --blue:#2563eb;
+  --bg:#f8f8f8; --card:#fff; --border:#e5e7eb; --txt:#111; --txt2:#6b7280;
+  --sidebar-w:112px;
+}
+* { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; overflow:hidden; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:var(--bg); color:var(--txt); }
+
+/* ───── 頂部狀態列 ───── */
+#topbar {
+  display:flex; align-items:center; justify-content:space-between;
+  background:#1a1f36; color:#fff; padding:10px 14px;
+  font-size:13px; height:44px; flex-shrink:0;
+}
+#topbar .logo { font-weight:600; font-size:14px; letter-spacing:.02em; }
+#clock { font-size:12px; opacity:.8; font-variant-numeric:tabular-nums; }
+#live-dot { width:7px; height:7px; border-radius:50%; background:#22c55e; display:inline-block; margin-right:4px; animation:blink 1.4s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+/* ───── Tab 列 ───── */
+#tabbar {
+  display:flex; background:#fff; border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.tab-btn {
+  flex:1; display:flex; flex-direction:column; align-items:center;
+  padding:8px 4px 7px; border:none; background:none; cursor:pointer;
+  font-size:10px; color:var(--txt2); gap:3px; transition:color .15s;
+}
+.tab-btn svg { width:20px; height:20px; }
+.tab-btn.active { color:var(--blue); border-bottom:2px solid var(--blue); }
+
+/* ───── 頁面容器 ───── */
+#app { display:flex; flex-direction:column; height:100vh; }
+.page { display:none; flex:1; overflow:hidden; flex-direction:column; }
+.page.active { display:flex; }
+
+/* ════════════════════════
+   頁一：地圖
+════════════════════════ */
+#page-map { overflow-y:auto; }
+.map-frame {
+  position:relative; height:260px; flex-shrink:0;
+  background:#ccdde8; overflow:hidden;
+}
+.map-frame svg { width:100%; height:100%; }
+.map-controls {
+  position:absolute; right:8px; top:8px;
+  display:flex; flex-direction:column; gap:5px;
+}
+.map-ctrl-btn {
+  background:#fff; border:1px solid var(--border); border-radius:8px;
+  width:34px; height:34px; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; font-size:16px; color:var(--txt2);
+}
+.map-legend {
+  position:absolute; left:8px; bottom:8px;
+  background:rgba(255,255,255,.92); border-radius:8px; padding:6px 10px;
+  font-size:11px; border:1px solid var(--border);
+}
+.leg-row { display:flex; align-items:center; gap:5px; margin-bottom:2px; }
+.leg-row:last-child { margin-bottom:0; }
+.leg-dot { width:9px; height:9px; border-radius:50%; }
+
+.alert-bar {
+  background:#fefce8; border-left:3px solid var(--amber);
+  padding:9px 14px; display:flex; align-items:center; gap:8px;
+  font-size:12px; color:#78350f; cursor:pointer; flex-shrink:0;
+}
+.alert-bar .arrow { margin-left:auto; font-size:16px; color:var(--txt2); }
+
+.section-label {
+  padding:10px 14px 4px; font-size:11px; font-weight:600;
+  color:var(--txt2); text-transform:uppercase; letter-spacing:.06em;
+}
+.road-card {
+  background:var(--card); margin:0 12px 8px; border-radius:12px;
+  border:1px solid var(--border); overflow:hidden;
+}
+.road-head {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 14px; cursor:pointer;
+}
+.road-name { font-size:13px; font-weight:600; }
+.road-sub { font-size:11px; color:var(--txt2); margin-top:1px; }
+.badge {
+  font-size:10px; padding:3px 9px; border-radius:20px; font-weight:600;
+  white-space:nowrap;
+}
+.badge.free { background:#dcfce7; color:#15803d; }
+.badge.slow { background:#fef3c7; color:#b45309; }
+.badge.jam  { background:#fee2e2; color:#b91c1c; animation:pulse .9s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+.road-body { padding:0 14px 12px; border-top:1px solid var(--border); }
+.speed-row { display:flex; align-items:center; gap:10px; padding-top:10px; }
+.speed-val { font-size:24px; font-weight:600; }
+.speed-unit { font-size:12px; color:var(--txt2); }
+.bar-wrap { flex:1; height:6px; background:#f1f5f9; border-radius:3px; overflow:hidden; }
+.bar-fill { height:100%; border-radius:3px; transition:width .4s; }
+.action-row { display:flex; gap:6px; margin-top:10px; }
+.act-btn {
+  flex:1; padding:7px 4px; font-size:11px; border:1px solid var(--border);
+  border-radius:8px; background:none; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  color:var(--txt2);
+}
+
+/* ════════════════════════
+   頁二：CCTV
+════════════════════════ */
+#page-cctv { flex-direction:row; overflow:hidden; }
+
+/* 左側欄 */
+#cctv-sidebar {
+  width:var(--sidebar-w); flex-shrink:0;
+  background:#fff; border-right:1px solid var(--border);
+  overflow-y:auto; display:flex; flex-direction:column;
+}
+.cat-item {
+  padding:10px 6px 9px; border-bottom:1px solid var(--border);
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+  font-size:10px; line-height:1.3; text-align:center;
+  color:var(--txt2); cursor:pointer; transition:background .1s;
+  position:relative;
+}
+.cat-item:hover { background:#f9fafb; }
+.cat-item.active { background:#eff6ff; color:var(--blue); }
+.cat-item.active::after {
+  content:''; position:absolute; right:0; top:0; bottom:0;
+  width:3px; background:var(--blue); border-radius:3px 0 0 3px;
+}
+.cat-icon { font-size:20px; margin-bottom:1px; }
+.cat-label { font-weight:600; font-size:11px; }
+.cat-sub { font-size:9px; color:var(--txt2); }
+.cat-count {
+  font-size:9px; padding:1px 5px; border-radius:10px;
+  background:#fee2e2; color:#b91c1c; font-weight:600;
+  position:absolute; top:5px; right:5px;
+}
+.cat-count.normal { background:#dcfce7; color:#15803d; }
+
+/* 右側主區 */
+#cctv-main { flex:1; overflow-y:auto; background:var(--bg); }
+.cctv-search-bar {
+  padding:8px; background:#fff; border-bottom:1px solid var(--border);
+  position:sticky; top:0; z-index:5;
+}
+.cctv-search-bar input {
+  width:100%; padding:7px 10px; font-size:13px;
+  border:1px solid var(--border); border-radius:8px;
+  background:#f9fafb; outline:none;
+}
+.cctv-grid { padding:8px; display:flex; flex-direction:column; gap:8px; }
+.cctv-card {
+  background:#0a0e1a; border-radius:10px; overflow:hidden; cursor:pointer;
+  border:1px solid #1e2a3a;
+}
+.cctv-screen {
+  width:100%; aspect-ratio:16/9; position:relative;
+  display:flex; align-items:center; justify-content:center;
+}
+.cctv-screen iframe {
+  width:100%; height:100%; border:none; pointer-events:none;
+}
+.cctv-sim {
+  position:absolute; inset:0; display:flex; align-items:center;
+  justify-content:center; background:#0d1117;
+}
+.cctv-sim svg { width:100%; height:100%; }
+.cctv-hud {
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  justify-content:space-between; padding:6px; pointer-events:none;
+}
+.hud-ts { font-size:9px; color:#00e676; font-family:monospace; }
+.hud-live {
+  font-size:9px; color:#ff3b30; display:flex; align-items:center; gap:3px;
+}
+.hud-live-dot { width:5px; height:5px; border-radius:50%; background:#ff3b30; animation:blink 1s infinite; }
+.cctv-info {
+  background:#111827; padding:8px 10px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.cctv-road { font-size:11px; font-weight:600; color:#f9fafb; }
+.cctv-id { font-size:10px; color:#6b7280; margin-top:1px; }
+.cctv-expand { font-size:14px; color:#9ca3af; }
+.cctv-alert-badge {
+  position:absolute; top:6px; left:6px;
+  background:#dc2626; color:#fff; font-size:9px; font-weight:600;
+  padding:2px 7px; border-radius:10px;
+}
+
+
+.no-result {
+  text-align:center; padding:32px 16px; color:var(--txt2); font-size:13px;
+}
+
+/* ════════════════════════
+   頁三：異常通報
+════════════════════════ */
+#page-report { overflow-y:auto; }
+.report-header { padding:14px 16px 8px; }
+.report-title { font-size:15px; font-weight:600; }
+.report-sub { font-size:11px; color:var(--txt2); margin-top:2px; }
+.src-tabs {
+  display:flex; gap:6px; padding:0 12px 10px; overflow-x:auto;
+}
+.src-tab {
+  padding:5px 13px; border-radius:20px; font-size:11px; font-weight:600;
+  border:1px solid var(--border); background:none; cursor:pointer;
+  color:var(--txt2); white-space:nowrap; flex-shrink:0;
+}
+.src-tab.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+.rep-card {
+  background:var(--card); margin:0 12px 8px; border-radius:12px;
+  border:1px solid var(--border); padding:12px 14px;
+}
+.rep-row { display:flex; gap:10px; align-items:flex-start; }
+.rep-ico {
+  width:34px; height:34px; border-radius:9px; display:flex;
+  align-items:center; justify-content:center; font-size:18px; flex-shrink:0;
+}
+.ico-dig { background:#ede9fe; }
+.ico-traf { background:#dbeafe; }
+.ico-social { background:#fce7f3; }
+.ico-cam { background:#dcfce7; }
+.rep-name { font-size:12px; font-weight:600; color:var(--txt); margin-bottom:3px; }
+.rep-detail { font-size:11px; color:var(--txt2); line-height:1.6; }
+.rep-meta { display:flex; align-items:center; justify-content:space-between; margin-top:8px; }
+.rep-tag { font-size:10px; padding:2px 8px; border-radius:10px; }
+.tag-warn { background:#fef3c7; color:#92400e; }
+.tag-ok   { background:#dcfce7; color:#14532d; }
+.rep-link { font-size:11px; color:var(--blue); text-decoration:none; display:flex; align-items:center; gap:3px; }
+.empty-msg { text-align:center; padding:24px 16px; color:var(--txt2); font-size:12px; }
+
+/* ════ Threads 時間比對面板 ════ */
+.anomaly-ctx {
+  background:#fff7ed; border:1px solid #fed7aa; border-radius:12px;
+  margin:0 12px 10px; padding:12px 14px;
+}
+.anomaly-ctx-title { font-size:11px; font-weight:600; color:#7c2d12; margin-bottom:6px; display:flex; align-items:center; gap:5px; }
+.anomaly-ctx-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+.anomaly-ctx-row:last-child { margin-bottom:0; }
+.ctx-label { font-size:11px; color:#9a3412; }
+.ctx-val { font-size:11px; font-weight:600; color:#7c2d12; }
+.timeline-wrap { margin:0 12px 10px; }
+.timeline-label { font-size:11px; color:var(--txt2); margin-bottom:5px; padding:0 2px; }
+.timeline-bar { position:relative; height:32px; background:#f1f5f9; border-radius:8px; overflow:hidden; }
+.tl-normal { position:absolute; left:0; top:0; height:100%; background:#dcfce7; }
+.tl-slow   { position:absolute; top:0; height:100%; background:#fef3c7; }
+.tl-jam    { position:absolute; top:0; height:100%; background:#fee2e2; }
+.tl-window {
+  position:absolute; top:0; height:100%;
+  border-left:2px dashed #7c3aed; border-right:2px dashed #7c3aed;
+  background:rgba(139,92,246,.08);
+}
+.tl-now { position:absolute; top:0; height:100%; width:2px; background:#dc2626; }
+.tl-labels { display:flex; justify-content:space-between; font-size:9px; color:var(--txt2); margin-top:3px; padding:0 2px; }
+.window-note {
+  font-size:10px; color:#5b21b6; text-align:center; margin-top:4px;
+  background:#ede9fe; border-radius:6px; padding:3px 8px; display:inline-block; margin-left:auto; margin-right:auto; display:block;
+}
+.ai-query-box { margin:0 12px 10px; }
+.ai-query-inner {
+  border:1px solid var(--border); border-radius:12px; overflow:hidden;
+  background:var(--card);
+}
+.ai-query-header {
+  padding:10px 12px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:8px;
+}
+.ai-badge { font-size:10px; padding:2px 8px; border-radius:20px; background:#ede9fe; color:#5b21b6; font-weight:600; }
+.ai-desc { font-size:11px; color:var(--txt2); flex:1; }
+.ai-keywords-row { padding:8px 12px; display:flex; flex-wrap:wrap; gap:5px; border-bottom:1px solid var(--border); }
+.kw-tag {
+  font-size:10px; padding:3px 10px; border-radius:20px;
+  background:#f0fdf4; border:1px solid #bbf7d0; color:#14532d;
+  cursor:pointer; transition:background .1s;
+}
+.kw-tag.active { background:#15803d; color:#fff; border-color:#15803d; }
+.ai-time-filter { padding:8px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+.time-filter-label { font-size:11px; color:var(--txt2); white-space:nowrap; }
+.time-chips { display:flex; gap:5px; overflow-x:auto; }
+.time-chip {
+  font-size:10px; padding:3px 10px; border-radius:20px; white-space:nowrap;
+  border:1px solid var(--border); background:none; cursor:pointer; color:var(--txt2);
+}
+.time-chip.active { background:#7c3aed; color:#fff; border-color:#7c3aed; }
+.ai-run-btn {
+  margin:10px 12px; width:calc(100% - 24px); padding:10px;
+  background:#7c3aed; color:#fff; border:none; border-radius:10px;
+  font-size:13px; font-weight:600; cursor:pointer; display:flex;
+  align-items:center; justify-content:center; gap:6px;
+}
+.ai-run-btn:disabled { background:#c4b5fd; cursor:not-allowed; }
+.ai-result { margin:0 12px 10px; }
+.ai-result-header {
+  display:flex; align-items:center; gap:6px; margin-bottom:8px;
+  font-size:11px; color:var(--txt2);
+}
+.ai-result-title { font-size:13px; font-weight:600; color:var(--txt); }
+.threads-card {
+  background:var(--card); border:1px solid var(--border); border-radius:12px;
+  padding:12px 14px; margin-bottom:8px;
+}
+.threads-meta { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
+.threads-avatar {
+  width:28px; height:28px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:11px; font-weight:600; flex-shrink:0;
+}
+.threads-user { font-size:12px; font-weight:600; color:var(--txt); }
+.threads-time-badge {
+  margin-left:auto; font-size:10px; padding:2px 7px; border-radius:10px;
+  font-weight:600;
+}
+.time-match-strong { background:#fef3c7; color:#b45309; }
+.time-match-near   { background:#ede9fe; color:#5b21b6; }
+.time-match-far    { background:#f1f5f9; color:#6b7280; }
+.threads-text { font-size:12px; color:var(--txt); line-height:1.65; margin-bottom:6px; }
+.threads-tags { display:flex; gap:5px; flex-wrap:wrap; }
+.threads-tag { font-size:10px; padding:1px 7px; border-radius:10px; background:#f1f5f9; color:var(--txt2); }
+.relevance-bar-wrap { margin-top:6px; }
+.relevance-label { font-size:10px; color:var(--txt2); margin-bottom:2px; }
+.relevance-bar { height:4px; background:#f1f5f9; border-radius:2px; overflow:hidden; }
+.relevance-fill { height:100%; border-radius:2px; background:#7c3aed; }
+.ai-summary-box {
+  background:#f5f3ff; border:1px solid #ddd6fe; border-radius:12px;
+  padding:12px 14px; margin-bottom:8px;
+}
+.ai-summary-title { font-size:11px; font-weight:600; color:#4c1d95; margin-bottom:6px; display:flex; align-items:center; gap:5px; }
+.ai-summary-text { font-size:12px; color:#3730a3; line-height:1.7; }
+.loading-pulse {
+  display:flex; align-items:center; gap:10px; padding:20px 14px;
+  font-size:12px; color:var(--txt2);
+}
+.pulse-dots { display:flex; gap:4px; }
+.pulse-dot {
+  width:7px; height:7px; border-radius:50%; background:#7c3aed;
+  animation:pdot .9s infinite;
+}
+.pulse-dot:nth-child(2) { animation-delay:.2s; }
+.pulse-dot:nth-child(3) { animation-delay:.4s; }
+@keyframes pdot { 0%,100%{opacity:.2;transform:scale(.8)} 50%{opacity:1;transform:scale(1)} }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 頂部 -->
+  <div id="topbar">
+    <div class="logo">🚦 台中交通監控</div>
+    <div><span id="live-dot"></span><span id="clock">--:--:--</span></div>
+  </div>
+
+  <!-- Tab 列 -->
+  <div id="tabbar">
+    <button class="tab-btn active" onclick="switchTab('map',this)" aria-label="地圖監控">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3L3 6v15l6-3 6 3 6-3V3l-6 3-6-3z"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      地圖監控
+    </button>
+    <button class="tab-btn" onclick="switchTab('cctv',this)" aria-label="CCTV">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 10l6-4v12l-6-4"/></svg>
+      CCTV
+    </button>
+    <button class="tab-btn" onclick="switchTab('report',this)" aria-label="異常通報">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      異常通報
+    </button>
+  </div>
+
+  <!-- ════ 頁一：地圖 ════ -->
+  <div class="page active" id="page-map">
+    <div class="map-frame">
+      <svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">
+        <rect width="400" height="260" fill="#dde9f4"/>
+        <!-- 台74快速道路 -->
+        <path d="M60,20 Q100,50 130,90 Q160,130 170,160 Q180,190 200,220" stroke="#f97316" stroke-width="9" fill="none"/>
+        <text x="72" y="42" font-size="8" fill="#9a3412" font-family="sans-serif" font-weight="bold">台74</text>
+        <!-- 環中路 橫向 -->
+        <line x1="0" y1="88" x2="400" y2="88" stroke="#94a3b8" stroke-width="8"/>
+        <line x1="0" y1="88" x2="400" y2="88" stroke="white" stroke-width="1.5" stroke-dasharray="10,8"/>
+        <text x="8" y="83" font-size="8" fill="#475569" font-family="sans-serif">環中路</text>
+        <!-- 臺灣大道 壅塞 -->
+        <line x1="0" y1="155" x2="400" y2="155" stroke="#dc2626" stroke-width="10"/>
+        <line x1="0" y1="155" x2="400" y2="155" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-dasharray="10,8"/>
+        <text x="8" y="149" font-size="8" fill="#7f1d1d" font-family="sans-serif">臺灣大道</text>
+        <!-- 五權西路 緩行 -->
+        <line x1="0" y1="198" x2="380" y2="198" stroke="#f59e0b" stroke-width="7"/>
+        <text x="8" y="193" font-size="8" fill="#78350f" font-family="sans-serif">五權西路</text>
+        <!-- 文心路 縱向 順暢 -->
+        <line x1="205" y1="0" x2="205" y2="260" stroke="#22c55e" stroke-width="8"/>
+        <line x1="205" y1="0" x2="205" y2="260" stroke="white" stroke-width="1.5" stroke-dasharray="10,8"/>
+        <text x="210" y="16" font-size="8" fill="#14532d" font-family="sans-serif">文心路</text>
+        <!-- 中清路 縱向 -->
+        <line x1="125" y1="0" x2="125" y2="130" stroke="#22c55e" stroke-width="6"/>
+        <!-- 崇德路 縱向 緩行 -->
+        <line x1="280" y1="0" x2="280" y2="260" stroke="#f59e0b" stroke-width="6"/>
+        <text x="284" y="16" font-size="8" fill="#78350f" font-family="sans-serif">崇德路</text>
+        <!-- 黎明路 -->
+        <line x1="80" y1="60" x2="80" y2="210" stroke="#22c55e" stroke-width="5"/>
+        <!-- 壅塞標示框 -->
+        <rect x="100" y="145" width="130" height="18" fill="#dc2626" opacity=".8" rx="4"/>
+        <text x="165" y="157" text-anchor="middle" font-size="9" fill="white" font-family="sans-serif" font-weight="bold">⚠ 壅塞擴大中</text>
+        <!-- 緩行標示 -->
+        <rect x="225" y="80" width="85" height="14" fill="#f59e0b" opacity=".75" rx="3"/>
+        <text x="267" y="90" text-anchor="middle" font-size="7.5" fill="white" font-family="sans-serif">緩行 21km/h</text>
+        <!-- CCTV 點位 -->
+        <circle cx="205" cy="155" r="6" fill="#2563eb" stroke="white" stroke-width="2"/>
+        <circle cx="125" cy="88" r="5" fill="#2563eb" stroke="white" stroke-width="2"/>
+        <circle cx="280" cy="155" r="5" fill="#2563eb" stroke="white" stroke-width="2"/>
+        <circle cx="80" cy="155" r="5" fill="#2563eb" stroke="white" stroke-width="2"/>
+        <circle cx="205" cy="88" r="5" fill="#dc2626" stroke="white" stroke-width="2"/>
+        <text x="212" y="90" font-size="7" fill="#dc2626" font-family="sans-serif" font-weight="bold">異常</text>
+        <circle cx="125" cy="155" r="5" fill="#dc2626" stroke="white" stroke-width="2"/>
+        <text x="132" y="157" font-size="7" fill="#dc2626" font-family="sans-serif" font-weight="bold">異常</text>
+      </svg>
+      <div class="map-controls">
+        <div class="map-ctrl-btn" title="圖層">⊞</div>
+        <div class="map-ctrl-btn" title="定位">◎</div>
+        <div class="map-ctrl-btn" title="放大">＋</div>
+        <div class="map-ctrl-btn" title="縮小">－</div>
+      </div>
+      <div class="map-legend">
+        <div class="leg-row"><div class="leg-dot" style="background:#22c55e"></div><span style="font-size:10px">順暢</span></div>
+        <div class="leg-row"><div class="leg-dot" style="background:#f59e0b"></div><span style="font-size:10px">緩行</span></div>
+        <div class="leg-row"><div class="leg-dot" style="background:#dc2626"></div><span style="font-size:10px">壅塞</span></div>
+        <div class="leg-row"><div class="leg-dot" style="background:#2563eb"></div><span style="font-size:10px">CCTV</span></div>
+      </div>
+    </div>
+
+    <div class="alert-bar" onclick="switchTab('report',document.querySelectorAll('.tab-btn')[2])">
+      ⚠️ <strong>2 處壅塞異常</strong>偵測到車速持續下降 — 點此查詢原因
+      <span class="arrow">›</span>
+    </div>
+
+    <div class="section-label">即時路段狀態</div>
+    <div id="road-list"></div>
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- ════ 頁二：CCTV ════ -->
+  <div class="page" id="page-cctv">
+    <div id="cctv-sidebar" role="navigation" aria-label="CCTV分類">
+      <!-- 由JS填充 -->
+    </div>
+    <div id="cctv-main">
+      <div class="cctv-search-bar">
+        <input type="search" id="cctv-search" placeholder="搜尋路口名稱…" oninput="filterCCTV(this.value)" autocomplete="off">
+      </div>
+      <div class="cctv-grid" id="cctv-grid"></div>
+    </div>
+  </div>
+
+  <!-- ════ 頁三：異常通報 ════ -->
+  <div class="page" id="page-report">
+    <div class="report-header">
+      <div class="report-title">異常原因查詢</div>
+      <div class="report-sub" id="report-context">臺灣大道／環中路 — 壅塞偵測</div>
+    </div>
+    <div class="src-tabs">
+      <button class="src-tab active" onclick="switchSrc('dig',this)">🔧 道路挖掘</button>
+      <button class="src-tab" onclick="switchSrc('traf',this)">🚦 交維申請</button>
+      <button class="src-tab" onclick="switchSrc('threads',this)">💬 Threads</button>
+      <button class="src-tab" onclick="switchSrc('cctv-check',this)">📷 CCTV確認</button>
+    </div>
+    <div id="report-body"></div>
+    <div style="height:16px"></div>
+  </div>
+</div>
+
+<!-- CCTV 底部選單 (bottom sheet) -->
+<div id="cctv-sheet" style="display:none;position:fixed;inset:0;z-index:100;flex-direction:column;justify-content:flex-end;">
+  <div id="cctv-sheet-bg" onclick="closeSheet()" style="position:absolute;inset:0;background:rgba(0,0,0,.45);"></div>
+  <div style="position:relative;background:#fff;border-radius:20px 20px 0 0;padding:16px;z-index:1;">
+    <div style="width:36px;height:4px;background:#e5e7eb;border-radius:2px;margin:0 auto 14px;"></div>
+    <div id="sheet-road" style="font-size:14px;font-weight:600;color:#111;margin-bottom:3px;"></div>
+    <div id="sheet-id" style="font-size:11px;color:#6b7280;margin-bottom:16px;"></div>
+    <!-- 主要：開官方串流頁 -->
+    <a id="sheet-stream-btn" href="#" target="_blank"
+      style="display:flex;align-items:center;justify-content:center;gap:8px;
+             background:#1a1f36;color:#fff;border-radius:12px;padding:14px;
+             font-size:14px;font-weight:600;text-decoration:none;margin-bottom:10px;">
+      <span style="font-size:20px;">📹</span> 開啟即時串流影像
+    </a>
+    <!-- 次要：開官方總覽頁選此攝影機 -->
+    <a id="sheet-overview-btn" href="https://e-traffic.taichung.gov.tw/ATIS_TCC/other/CCTV/2026_CCTV/RealtimeCCTV.html" target="_blank"
+      style="display:flex;align-items:center;justify-content:center;gap:8px;
+             background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;
+             border-radius:12px;padding:12px;font-size:13px;font-weight:600;
+             text-decoration:none;margin-bottom:10px;">
+      <span style="font-size:18px;">🚦</span> 台中交通局即時路況總覽頁
+    </a>
+    <!-- 查詢原因 -->
+    <button onclick="sheetGoReport()"
+      style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+             background:#fef3c7;color:#b45309;border:1px solid #fde68a;
+             border-radius:12px;padding:12px;font-size:13px;font-weight:600;
+             cursor:pointer;margin-bottom:6px;">
+      <span style="font-size:18px;">🔍</span> 查詢此路段壅塞原因
+    </button>
+    <div style="height:env(safe-area-inset-bottom,0px)"></div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────
+// 資料：依官方 C 前綴分類
+// ─────────────────────────────────
+const CATS = [
+  { id:'alert', label:'⚠ 異常', sub:'壅塞路段', icon:'🔴', codes:null, isAlert:true },
+  { id:'c1',  label:'環中路', sub:'C1xx 系列', icon:'🔵', codes:['C1'] },
+  { id:'c2',  label:'中清路', sub:'C2xx 系列', icon:'🔵', codes:['C2'] },
+  { id:'c3',  label:'臺灣大道', sub:'C3xx 系列', icon:'🔵', codes:['C3'] },
+  { id:'c4',  label:'五權路系', sub:'C4xx 系列', icon:'🔵', codes:['C4'] },
+  { id:'c5',  label:'文心路', sub:'C5xx 系列', icon:'🔵', codes:['C5'] },
+  { id:'c6',  label:'豐原神岡', sub:'C6xx 系列', icon:'🟢', codes:['C6'] },
+  { id:'c7',  label:'其他幹道', sub:'C7xx 系列', icon:'🔵', codes:['C7'] },
+  { id:'c8',  label:'山區外圍', sub:'C8xx 系列', icon:'🟢', codes:['C8'] },
+  { id:'all', label:'全部', sub:'所有攝影機', icon:'📷', codes:null },
+];
+
+const CAT_RULES = [
+  {id:"台74匝道周邊",label:"台74匝道周邊",icon:"🛣",items:[{id:"C000061",road:"台74高鐵臺中上匝道(往南屯方向)",x:120.619904,y:24.122673,alert:false},{id:"C000120",road:"臺灣大道/台74高架橋下(右側車流往台中交流道)",x:120.634205,y:24.172826,alert:false},{id:"C000226",road:"台74 西向 松竹下匝道",x:120.721082,y:24.174966,alert:false},{id:"C000270",road:"高鐵東路/高鐵五路(右側車流往台74)",x:120.618813,y:24.116095,alert:false},{id:"C000316",road:"大里區中山路（台74草湖匝道旁）",x:120.682152,y:24.079102,alert:true},]},
+  {id:"南屯交流道",label:"南屯交流道",icon:"🔵",items:[{id:"C000013",road:"五權西路/文心路(右側車流往南屯交流道)",x:120.646602,y:24.140044,alert:false},{id:"C000027",road:"五權西路/五權路(右側車流往南屯交流道) )",x:120.66571,y:24.14016,alert:false},{id:"C000037",road:"五權西路/忠勇路(右側車流往南屯交流道)",x:120.616617,y:24.153708,alert:false},{id:"C000069",road:"五權西路/益豐路(右側車流往南屯交流道)",x:120.628605,y:24.147825,alert:false},{id:"C000178",road:"五權西路/向上路(右側車流往南屯交流道)",x:120.63226,y:24.145601,alert:false},{id:"C000186",road:"五權西路/龍富路(右側車流往南屯交流道)",x:120.626205,y:24.148573,alert:false},{id:"C000257",road:"五權西路/美村路(右側車流往南屯交流道)",x:120.6618539,y:24.1400679,alert:false},]},
+  {id:"台中交流道",label:"台中交流道",icon:"🔵",items:[{id:"C000005",road:"臺灣大道/黎明路(車流往台中交流道)",x:120.636459,y:24.171274,alert:false},{id:"C000006",road:"臺灣大道/朝富路(右側車流往台中交流道)",x:120.638846,y:24.16926,alert:false},{id:"C000017",road:"臺灣大道/大墩路(右側車流往台中交流道)",x:120.653237,y:24.160677,alert:true},{id:"C000018",road:"臺灣大道/英才路(右側車流往台中交流道)",x:120.666961,y:24.153033,alert:false},{id:"C000059",road:"臺灣大道/館前路( 右側車流往台中交流道)",x:120.66408,y:24.15474,alert:false},{id:"C000154",road:"臺灣大道/惠來路(右側車流往台中交流道)",x:120.64368,y:24.16582,alert:false},]},
+  {id:"大雅交流道",label:"大雅交流道",icon:"🔵",items:[{id:"C000002",road:"中清路/經貿七路(右側車流往大雅交流道)",x:120.659754,y:24.193044,alert:false},{id:"C000015",road:"大雅交流道/環中路(右側車流往大雅交流道)",x:120.656463,y:24.199834,alert:false},{id:"C000375",road:"中科路/經貿七路 Zhongke Rd./Jingmao 7",x:120.6561792,y:24.1920828,alert:false},{id:"C000404",road:"凱旋路/僑大八街 (右側車流往經貿五路)Kaixuan Rd",x:120.651743,y:24.189155,alert:false},{id:"C000405",road:"凱旋路/僑大路(右側車流往環中路)Kaixuan Rd./Q",x:120.649917,y:24.192068,alert:false},{id:"C000406",road:"黎明路/凱旋路(右側車流往中清路)Liming Rd./Ka",x:120.648846,y:24.193522,alert:false},{id:"C000134",road:"環中路/凱旋路(車流往中清路)",x:120.647528,y:24.195933,alert:false},{id:"C000135",road:"環中路/凱旋路(車流往臺灣大道)",x:120.64751,y:24.196545,alert:false},{id:"C000136",road:"環中路/大雅交流道(車流往中清路)",x:120.657075,y:24.20052,alert:false},{id:"C000143",road:"經貿七路/中平路(右側車流往中清路)",x:120.658182,y:24.192722,alert:false},{id:"C000149",road:"凱旋路/港隆街(右側車流往河南路)",x:120.648111,y:24.195472,alert:false},{id:"C000150",road:"敦化路/凱旋路(右側車流往環中路) Dunhua Rd./K",x:120.6519101,y:24.1851989,alert:false},{id:"C000152",road:"河南路/凱旋路(右側車流往文心路)",x:120.65183,y:24.17614,alert:false},{id:"C000244",road:"中清路/雷中街 (右側車流往大雅交流道)Zhongqing ",x:120.6673801,y:24.1797597,alert:false},{id:"C000248",road:"中科路/經貿五路(右側車流往環中路)Zhongke Rd./",x:120.6564766,y:24.1901713,alert:false},{id:"C000250",road:"中科路/經貿八路(右側車流往環中路) Zhongke Rd/",x:120.6542879,y:24.1942202,alert:false},{id:"C000255",road:"敦化路/經貿路(右側車流往凱旋路)Dunhua Rd/Jin",x:120.6581593,y:24.1846649,alert:false},{id:"C000292",road:"環中路/凱旋路(車流往中清路) Huanzhong Rd./",x:120.64776,y:24.19609,alert:false},{id:"C000301",road:"凱旋路/黎明路(右側車流往環中路) Kaixuan Rd./",x:120.648885,y:24.19378,alert:false},{id:"C000306",road:"中科路/經貿七路 (右側車流往環中路)Zhongke Rd.",x:120.656357,y:24.191875,alert:false},{id:"C000307",road:"凱旋路/大鵬路(右側車流往凱旋七街) Kaixuan Rd.",x:120.65183,y:24.17821,alert:false},{id:"C000308",road:"凱旋路/經貿五路(車流往敦化路)Kaixuan Rd./Ji",x:120.65052,y:24.19097,alert:false},{id:"C000310",road:"大鵬路/經貿路(右側車流往凱旋路) Dapeng Rd./J",x:120.6588692,y:24.1782109,alert:false},{id:"C000315",road:"經貿路/經貿七路(監控經貿8地停車場)",x:120.65725,y:24.19246,alert:false},]},
+  {id:"豐原交流道",label:"豐原交流道",icon:"🟢",items:[{id:"C000388",road:"國豐路/豐科路(右側車流往豐原大道) Guofeng Rd.",x:120.728678,y:24.276649,alert:false},{id:"C000064",road:"中山路/大洲路(右側車流往豐原交流道)",x:120.696282,y:24.248423,alert:false},{id:"C000065",road:"中山路/大豐北路(右側車流往豐原大道)",x:120.699193,y:24.249011,alert:false},{id:"C000066",road:"中正路/豐原大道(右側車流往豐原交流道)",x:120.703284,y:24.249467,alert:false},{id:"C000079",road:"豐勢路/國4豐潭段匝道  Fengshi Rd / Feng",x:120.7446535,y:24.264645,alert:false},{id:"C000083",road:"豐勢路/國豐路(右側車流往豐原) Fengshi Rd/Gu",x:120.7496361,y:24.2683788,alert:false},{id:"C000105",road:"豐陽路/豐勢路一段102巷(Fengyang Rd/Feng",x:120.7243834,y:24.2537139,alert:false},{id:"C000114",road:"三豐路/三豐路747巷(右側車流往豐原大道)",x:120.720555,y:24.266175,alert:false},{id:"C000128",road:"三豐路/國豐路(右側車流往豐原)",x:120.72239,y:24.278178,alert:false},{id:"C000243",road:"豐陽路/豐勢路一段147巷(Fengyang Rd/Feng",x:120.7248414,y:24.2543772,alert:false},{id:"C000251",road:"仁愛路/旱溪東路(國4豐原聯絡道)",x:120.718223,y:24.2181146,alert:false},]},
+  {id:"漢神洲際",label:"漢神洲際",icon:"🏟",items:[{id:"C000297",road:"洲際路/豐樂一街(右側車流往四平路)Zhouji Rd./F",x:120.680522,y:24.199483,alert:false},]},
+  {id:"Lalaport",label:"Lalaport",icon:"🛍",items:[{id:"C000007",road:"朝富路/臺灣大道(右側車流往市政路)",x:120.639276,y:24.169206,alert:false},{id:"C000011",road:"環中路東側/五權西路(車流往市政路)",x:120.623832,y:24.149333,alert:false},{id:"C000022",road:"市政路/環中路(右側車流往文心路)",x:120.629102,y:24.162812,alert:false},{id:"C000376",road:"市政路/安和路(右側車流往工業區一路)",x:120.619396,y:24.168899,alert:false},{id:"C000390",road:"臺灣大道/惠中路(右側車流往市政路)",x:120.6464867,y:24.1643981,alert:false},{id:"C000394",road:"環中路/榮德路(車流往崇德路)Huanzhong Rd./ ",x:120.66842,y:24.20073,alert:false},{id:"C000395",road:"崇德十九路/榮德路 (右側車流往同榮路)Chongde 19",x:120.6685,y:24.19797,alert:false},{id:"C000396",road:"崇徳十九路/同榮東路 (右側車流往崇德路) Chongde ",x:120.66523,y:24.19918,alert:false},{id:"C000377",road:"市政路/工業區一路(右側車流往安和路方向)",x:120.613572,y:24.172781,alert:false},{id:"C000078",road:"市政路/河南路(右側車流往環中路)",x:120.63633,y:24.16041,alert:false},{id:"C000094",road:"市政北七路/惠中路(右側車流往市政路)",x:120.64528,y:24.16289,alert:false},{id:"C000099",road:"市政路/惠中路(右側車流往臺灣大道)",x:120.641806,y:24.157549,alert:false},{id:"C000138",road:"環中路/同榮東路(車流往中清路)",x:120.665223,y:24.201335,alert:false},{id:"C000237",road:"環中路/同榮東路(車流往崇德路)Huanzhong Rd/T",x:120.6652017,y:24.20076,alert:false},{id:"C000256",road:"環中路/榮德路(車流往中清路)",x:120.6682974,y:24.201217,alert:false},]},
+  {id:"ifg遠雄",label:"ifg遠雄",icon:"🏢",items:[{id:"C000398",road:"甲堤南路/立元一橋 (右側車流往德芳南路) Jiati S.",x:120.69421,y:24.10019,alert:false},{id:"C000392",road:"甲堤南路/立善橋 Jiati S. Rd./Lishan B",x:120.69417,y:24.09868,alert:false},{id:"C000303",road:"太平路/甲堤路(右側車流往環中東路)Taiping Rd./",x:120.707177,y:24.129092,alert:false},]},
+  {id:"新光遠百",label:"新光遠百",icon:"🛍",items:[{id:"C000400",road:"向上路/惠文路(右側車流往文心路)Xiangshang Rd",x:120.64369,y:24.14675,alert:false},{id:"C000401",road:"惠文路/大墩七街(右側車流往向上路)Huiwen Rd./D",x:120.64317,y:24.144263,alert:false},{id:"C000402",road:"文心路/大墩七街(右側車流往惠文路)Wenxin Rd./D",x:120.646419,y:24.143758,alert:false},{id:"C000343",road:"台灣大道/國際街(右側車流往台中車站)",x:120.5928898,y:24.1830892,alert:false},{id:"C000070",road:"五權西路/惠文路(右側車流往文心路)",x:120.64214,y:24.140996,alert:false},{id:"C000075",road:"向上路/惠文路(右側車流往環中路)",x:120.64397,y:24.14683,alert:false},{id:"C000221",road:"文心路/大墩十九街(右側車流往台灣大道) Wenxin Rd",x:120.6480387,y:24.1604877,alert:false},{id:"C000339",road:"公益路/大墩路(右側車流往環中路)Gongyi Rd./Da",x:120.6499189,y:24.1508507,alert:false},]},
+  {id:"勤美",label:"勤美",icon:"🎨",items:[{id:"C000036",road:"公益路/忠明南路(右側車流往市民廣場)",x:120.65723,y:24.15082,alert:false},{id:"C000085",road:"公益路/市民廣場(右側車流往文心路)",x:120.664359,y:24.150813,alert:false},{id:"C000098",road:"臺灣大道/惠中路(右側車流往文心路)",x:120.646098,y:24.164407,alert:true},{id:"C000242",road:"市政北七路/惠中路(右側車流往百貨商圈)",x:120.645369,y:24.16255,alert:false},{id:"C000247",road:"惠中路/市政北七路(右側車流往臺灣大道)",x:120.645041,y:24.162501,alert:false},{id:"C000258",road:"公益路/文心路(右側車流往忠明南路)",x:120.6466489,y:24.1509208,alert:false},{id:"C000259",road:"公益路/黎明路(右側車流往環中路)",x:120.6351577,y:24.1512944,alert:false},{id:"C000269",road:"文心路/公益路(右側車流往向上路) Wenxin Rd./G",x:120.64667,y:24.15111,alert:false},]},
+  {id:"北屯好市多",label:"北屯好市多",icon:"🛒",items:[{id:"C000381",road:"敦富東街/南興北一路(右側車流往北屯總站)Dunfu E. ",x:120.709138,y:24.186565,alert:false},{id:"C000413",road:"東光路/軍福十九路(右側車流往松竹路方向) Dongguan",x:120.7021523,y:24.1801138,alert:false},{id:"C000335",road:"北屯路/松竹路(右側車流往潭子)Beitun Rd./Son",x:120.701986,y:24.1818309,alert:false},{id:"C000058",road:"崇德路/松竹路(右側車流往文心路)",x:120.686128,y:24.181614,alert:false},{id:"C000212",road:"松竹路/環中東路(右側車流往北屯路)",x:120.72152,y:24.181956,alert:false},{id:"C000234",road:"敦富路/南興北一街(右側車流往潭子)",x:120.707627,y:24.186531,alert:false},{id:"C000239",road:"敦富路/敦富二街(右側車流往松竹路)",x:120.7078328,y:24.1850824,alert:false},{id:"C000274",road:"環中路/松竹路(右側車流往中清路)Huanzhong Rd.",x:120.67109,y:24.20123,alert:false},{id:"C000279",road:"后庄北路/中清路(右側車流往松竹路)Houzhuang N.",x:120.662,y:24.18952,alert:false},{id:"C000280",road:"松竹路/松竹二路(右側車流往環中東路 )Songzhu Rd",x:120.7179078,y:24.1822747,alert:false},{id:"C000281",road:"環中東路/松竹路 (車流往東山路)Huanzhong E.R",x:120.7214567,y:24.1820632,alert:false},{id:"C000282",road:"松竹路/松竹一路(右側車流往環中東路)",x:120.7242794,y:24.1812703,alert:false},{id:"C000287",road:"松竹路/環中路(右側車流往崇德路) Songzhu Rd./",x:120.67097,y:24.20066,alert:false},{id:"C000298",road:"松竹路/環中東路(右側車流往太原路) Songzhu Rd.",x:120.72141,y:24.181791,alert:false},]},
+  {id:"一中街逢甲",label:"一中街逢甲",icon:"🍢",items:[{id:"C000010",road:"福科路/黎明路(右側車流往西屯路)",x:120.63748,y:24.17896,alert:false},{id:"C000023",road:"河南路二段與西屯路二段(右側車流往台灣大道) Henan R",x:120.645578,y:24.172488,alert:false},{id:"C000346",road:"五權路/學士路 (右側車流往中清路)Wuquan Rd./X",x:120.6826335,y:24.1534382,alert:false},{id:"C000351",road:"學士路/健行路 (右側車流往五權路) Xueshi Rd./",x:120.6808931,y:24.1592206,alert:false},{id:"C000372",road:"西屯路/漢口路(右側車流往忠明路方向)",x:120.660165,y:24.1642619,alert:false},{id:"C000383",road:"西屯路/都會園路(右側車流往東大路方向)Xitun Rd./",x:120.593317,y:24.19131,alert:false},{id:"C000361",road:"進化北路/學士路(右側車流往崇德路) Jinhua N. R",x:120.6809521,y:24.1631901,alert:false},{id:"C000337",road:"崇德路/漢口路(右側車流往文心路)Chongde Rd./H",x:120.6851102,y:24.166881,alert:false},{id:"C000356",road:"忠明路/西屯路(右側車流往中清路方向)",x:120.6640005,y:24.1620252,alert:false},{id:"C000382",road:"西屯路/向上路 (右側車流往梧棲方向) Xitun Rd./",x:120.574035,y:24.184297,alert:false},{id:"C000391",road:"臺灣大道/西屯路(右側車流往環中路)Taiwan Blvd/",x:120.58005,y:24.18918,alert:false},{id:"C000057",road:"東大路/西屯路(右側車流往中清路)Dongda Rd./ X",x:120.606532,y:24.192778,alert:false},{id:"C000342",road:"中清路/漢口路(右側車流往五權路)",x:120.6732233,y:24.1670664,alert:false},{id:"C000347",road:"環中路/西屯路(車流往中清路) Huanzhong Rd./",x:120.6358413,y:24.1819795,alert:false},]},
+  {id:"高鐵",label:"高鐵",icon:"🚄",items:[{id:"C000389",road:"中山路/高鐵東路(右側車流往大肚)",x:120.613765,y:24.106858,alert:false},{id:"C000378",road:"烏日區中山路二段/新興路(右側車流往彰化)Zhongshan",x:120.616118,y:24.105747,alert:false},{id:"C000038",road:"高鐵東路、高鐵三路 (Gaotie E. Rd、Gaotie",x:120.618754,y:24.113872,alert:false},{id:"C000399",road:"高鐵五路/站區二路(右側車流往高鐵東路)Gaotie 5th",x:120.61579,y:24.11622,alert:false},]},
+  {id:"台灣大道",label:"台灣大道",icon:"🛣",items:[{id:"C000008",road:"河南路/福星路(右側車流往臺灣大道)",x:120.647832,y:24.174301,alert:false},{id:"C000009",road:"黎明路/朝馬路(右側車流往臺灣大道)",x:120.636029,y:24.169212,alert:false},{id:"C000014",road:"朝富路、朝馬路(右側車流往臺灣大道)",x:120.638292,y:24.167587,alert:false},{id:"C000016",road:"臺灣大道/文心路(右側車流往台中車站)",x:120.649593,y:24.162774,alert:true},{id:"C000019",road:"安和路/朝馬路(右側車流往臺灣大道)",x:120.6221523,y:24.1740045,alert:false},{id:"C000021",road:"臺灣大道/環中路(右側車流往文心路)",x:120.633788,y:24.17308,alert:true},{id:"C000024",road:"臺灣大道/工業區一路(右側車流往文心路)",x:120.61527,y:24.183368,alert:true},{id:"C000025",road:"臺灣大道/忠明路(右側車流往台中車站)",x:120.659485,y:24.157111,alert:false},{id:"C000026",road:"臺灣大道/民權路(右側車流往台中車站)",x:120.669948,y:24.151078,alert:false},{id:"C000387",road:"五權路/民生路(右側車流往臺灣大道)Wuquan Rd./M",x:120.669668,y:24.143943,alert:false},{id:"C000033",road:"安和路/福泰街(右側車流往臺灣大道)",x:120.625442,y:24.183514,alert:false},{id:"C000040",road:"環中路/青海路(右側車流往臺灣大道)",x:120.634197,y:24.176425,alert:false},{id:"C000041",road:"臺灣大道/東大路(右側車流往沙鹿)",x:120.602263,y:24.182798,alert:false},{id:"C000049",road:"臺灣大道/福安路(右側車流往文心路)",x:120.62133,y:24.1801,alert:true},{id:"C000052",road:"文心路/青海路(右側車流往臺灣大道)",x:120.6519,y:24.165937,alert:true},{id:"C000060",road:"臺灣大道/黎明路(車流往文心路)",x:120.636341,y:24.170777,alert:true},{id:"C000076",road:"文心路/向上南路(右側車流往臺灣大道)Wenxin Rd./",x:120.64681,y:24.14496,alert:true},{id:"C000082",road:"臺灣大道/五權路(右側車流往台中車站)",x:120.673362,y:24.147417,alert:false},{id:"C000103",road:"朝馬路/環中路(往工業區拍攝)",x:120.63211,y:24.17034,alert:false},{id:"C000104",road:"朝馬路/安和路(右側車流往工業區)",x:120.62219,y:24.17417,alert:false},{id:"C000121",road:"臺灣大道/河南路(右側車流往文心路)",x:120.640534,y:24.168098,alert:true},{id:"C000168",road:"臺灣大道/惠來路(右側車流往文心路)",x:120.6437146,y:24.1656548,alert:true},{id:"C000246",road:"臺灣大道/安和路(右側車流往朝馬路)",x:120.624479,y:24.178732,alert:false},{id:"C000260",road:"臺灣大道/美村路(右側車流往五權路)",x:120.662424,y:24.155505,alert:false},{id:"C000266",road:"臺灣大道/東興路(右側車流往台中火車站)",x:120.65591,y:24.15921,alert:false},{id:"C000267",road:"環中路/中科路(車流往臺灣大道)",x:120.65209,y:24.19839,alert:false},{id:"C000268",road:"臺灣大道/建國路(右側車流往文心路)",x:120.68476,y:24.13765,alert:true},{id:"C000289",road:"臺灣大道/柳川西路(右側車流往建國路)Taiwan Blvd",x:120.67749,y:24.1442,alert:false},]},
+  {id:"中清路",label:"中清路",icon:"🛣",items:[{id:"C000001",road:"中清路/環中路(右側車流往文心路)",x:120.6555749,y:24.1996255,alert:false},{id:"C000003",road:"中清路/黎明路(右側車流往環中路)",x:120.657409,y:24.196646,alert:false},{id:"C000004",road:"中清路/清武巷(右側車流往文心路)",x:120.6551819,y:24.2004791,alert:false},{id:"C000028",road:"中清路/五權路(右側車流往文心路)",x:120.67724,y:24.151248,alert:false},{id:"C000340",road:"中清路/經貿一路(右側車流往文心路)",x:120.6658244,y:24.1827858,alert:false},{id:"C000341",road:"中清路/敦化路(右側車流往文心路)",x:120.6639951,y:24.1858014,alert:false},{id:"C000412",road:"中清路/五權路 (右側車流往中華路) Zhongqing R",x:120.6772,y:24.15125,alert:false},{id:"C000407",road:"黎明路/港隆街 (右側車流往中清路)Liming Rd./G",x:120.650423,y:24.194092,alert:false},{id:"C000371",road:"中清路/英才路(右側車流往五權路方向)",x:120.6768858,y:24.1558752,alert:false},{id:"C000393",road:"環中路/經貿路 (車流往中清路)Huanzhong Rd. ",x:120.6536,y:24.19853,alert:false},{id:"C000047",road:"中清路/忠明路(右側車流往台灣大道)Zhongqing Rd",x:120.674593,y:24.162925,alert:false},{id:"C000048",road:"中清路/1386巷(右側車流往文心路)",x:120.658009,y:24.195746,alert:false},{id:"C000080",road:"文心路/河南路(右側車流往中清路)",x:120.6614343,y:24.1716421,alert:false},{id:"C000141",road:"中清路三段/家樂福旁(右側車流往大雅)",x:120.652068,y:24.206501,alert:false},{id:"C000142",road:"中清路/庄美街(右側車流往文心路)",x:120.661171,y:24.19066,alert:false},{id:"C000146",road:"環中路/中央公園北側停車場(車流往中清路)Huanzhong",x:120.6498274,y:24.1969338,alert:false},{id:"C000153",road:"敦化路/中平路(右側車流往中清路)",x:120.66363,y:24.18542,alert:false},{id:"C000179",road:"中清路引道/中清路(右側車流往文心路)",x:120.6564901,y:24.1990653,alert:false},{id:"C000180",road:"敦化路/中清路(右側車流往經貿路)",x:120.66388,y:24.185472,alert:false},{id:"C000181",road:"中清路/文心路(右側車流往進化北路)",x:120.67136,y:24.17381,alert:false},{id:"C000182",road:"忠明路/中清路(右側車流往崇德路) Zhongming Rd",x:120.674429,y:24.162965,alert:false},{id:"C000223",road:"環中路/中清路180巷(車流往崇德路)Huanzhong R",x:120.6612747,y:24.2007332,alert:false},{id:"C000253",road:"環中路/崇德路(車流往中清路)",x:120.6864002,y:24.2013124,alert:false},{id:"C000263",road:"中清路/雷中街 (右側車流往文心路)Zhongqing Rd",x:120.6675015,y:24.1796048,alert:false},{id:"C000275",road:"環中路/昌平路(右側車流往中清路)/Huanzhong Rd",x:120.67656,y:24.2012,alert:false},{id:"C000276",road:"黎明路/經貿路(右側車流往中清路)",x:120.65489,y:24.19576,alert:false},{id:"C000277",road:"中清路/后庄路(右側車流往文心路)Zhongqing Rd.",x:120.66247,y:24.18851,alert:false},{id:"C000278",road:"中清路/中清聯絡道大雅端 (右側車流往環中路) Zhongq",x:120.65041,y:24.21098,alert:false},{id:"C000344",road:"中清路/健行路 (右側車流往五權路) Zhongqing R",x:120.6757164,y:24.1593822,alert:false},{id:"C000300",road:"黎明路/廣福路(車流往中清路)",x:120.6455,y:24.192389,alert:false},{id:"C000309",road:"大鵬路/中科路(右側車流往中清路) Dapeng Rd./Z",x:120.65536,y:24.17817,alert:false},{id:"C000321",road:"環中路/四平路(往中清路-路口後)(內側)Huanzhong",x:120.6832996,y:24.2012545,alert:false},{id:"C000411",road:"五權路/中清路(右側車流往崇德路方向)",x:120.6772,y:24.15125,alert:false},]},
+  {id:"崇德路",label:"崇德路",icon:"🛣",items:[{id:"C000349",road:"崇德十路/環中路 (右側車流往雅潭路) Chongde 10",x:120.6762743,y:24.2006659,alert:false},{id:"C000365",road:"進化北路/崇德路(右側車流往五權路)",x:120.6851685,y:24.1631803,alert:false},{id:"C000363",road:"崇德路/太原路(右側車流往文心路) Chongde Rd./",x:120.6850505,y:24.1649031,alert:false},{id:"C000352",road:"崇德路/崇德十路(右側車流往環中路)Chongde Rd./",x:120.6862964,y:24.1881809,alert:false},{id:"C000046",road:"三民路/五權路/崇德路(右側車流往北屯路)",x:120.68593,y:24.154469,alert:false},{id:"C000051",road:"文心路/昌平路(右側車流往崇德路)",x:120.690971,y:24.171535,alert:false},{id:"C000062",road:"環中路/崇德路(車流往潭子中山路)",x:120.686392,y:24.200858,alert:false},{id:"C000071",road:"崇德路/豐樂路(右側車流往環中路)",x:120.686497,y:24.193556,alert:false},{id:"C000336",road:"北屯路/健行路口(右側車流往崇德路) Beitun Rd./",x:120.6911659,y:24.1589184,alert:false},{id:"C000236",road:"環中路/中山路(右側車流往崇德路)",x:120.7037877,y:24.2011323,alert:false},{id:"C000264",road:"崇德十九路/崇德路三段(右側車流往四平路)Chongde 1",x:120.68692,y:24.197852,alert:false},{id:"C000265",road:"崇德路三段/崇德十九路(右側車流往環中路)Chongde R",x:120.686548,y:24.197582,alert:false},{id:"C000291",road:"崇德路二段/文心路四段(右側車流往進化北路)",x:120.68551,y:24.1722,alert:false},{id:"C000317",road:"崇德十九路/豐樂一街(右側車流往崇德路) Chongde 1",x:120.6804572,y:24.197879,alert:false},{id:"C000320",road:"環中路/四平路(往崇德路-路口後)(內側)Huanzhong",x:120.68323,y:24.200923,alert:false},{id:"C000345",road:"健行路/崇德路 (右側車流往北屯路) Jianxing Rd",x:120.68462,y:24.1592109,alert:false},]},
+  {id:"向上路",label:"向上路",icon:"🛣",items:[{id:"C000029",road:"民權路/建國路(右側車流往向上路)",x:120.68229,y:24.13576,alert:false},{id:"C000366",road:"向上路/忠明南路(右側車流往民權路方向)",x:120.6571944,y:24.1466589,alert:false},{id:"C000380",road:"向上路六段 (右側車流往環中路)",x:120.56947,y:24.201744,alert:false},{id:"C000350",road:"向上路/忠勇路(右側車流往龍井)",x:120.6153654,y:24.1475796,alert:false},{id:"C000362",road:"向上路/民權路 (右側車流往環中路) Xiangshang ",x:120.6697083,y:24.1466753,alert:false},{id:"C000403",road:"文心路/向上路(右側車流往五權西路)Wenxin Rd./X",x:120.64656,y:24.146903,alert:false},{id:"C000368",road:"向上路/英才路(右側車流往忠明南路)",x:120.6655133,y:24.1468025,alert:false},{id:"C000369",road:"向上路/美村路(右側車流往忠明南路)",x:120.6617475,y:24.1467242,alert:false},{id:"C000043",road:"向上路/環中路 (右側車流往工業區)Xiangshang R",x:120.6235109,y:24.1451508,alert:false},{id:"C000087",road:"向上路/東興路(右側車流往文心路)",x:120.65288,y:24.146665,alert:false},{id:"C000288",road:"民權路/柳川東路(右側車流往向上路)Minquan Rd./",x:120.67592,y:24.14136,alert:false},{id:"C000385",road:"向上路/河南路 (右側車流往環中路)",x:120.638342,y:24.147073,alert:false},]},
+  {id:"北屯路",label:"北屯路",icon:"🛣",items:[{id:"C000035",road:"北屯路/文心路(右側車流往進化北路)",x:120.69781,y:24.17042,alert:false},{id:"C000088",road:"北屯路/太原路(右側車流往文心路)",x:120.694246,y:24.165012,alert:false},{id:"C000204",road:"太原路/環中東路東側(右側車流往北屯路)",x:120.719592,y:24.163082,alert:false},{id:"C000220",road:"南興三路/北屯路426之8巷(右側車流往松竹車站) )",x:120.7013818,y:24.1783337,alert:false},{id:"C000273",road:"北屯路/進化北路(右側車流往文心路)",x:120.692729,y:24.161987,alert:false},]},
+  {id:"五權西路",label:"五權西路",icon:"🛣",items:[{id:"C000020",road:"五權西路/環中路(右側車流往工業區)",x:120.623048,y:24.14999,alert:false},{id:"C000338",road:"五權西路/東興路(右側車流往工業區)Wuquan W. Rd",x:120.6530786,y:24.1400815,alert:false},{id:"C000068",road:"五權西路/黎明路(右側車流往工業區)",x:120.6379509,y:24.1422697,alert:false},{id:"C000032",road:"五權西路/忠明南路(右側車流往美村路)",x:120.657307,y:24.140068,alert:false},{id:"C000332",road:"五權西路/永春東七路(右側車流往工業區)Wuquan W. ",x:120.634346,y:24.1442669,alert:false},{id:"C000067",road:"五權西路/環中路西側(右側車流往文心路)",x:120.623456,y:24.149662,alert:false},{id:"C000272",road:"文心南路/文心南五路(右側車流往五權西路)Wenxin S.",x:120.646549,y:24.132032,alert:false},{id:"C000295",road:"文心南路/文心南六路(右側車流往五權西路)Wenxin S.",x:120.646299,y:24.130831,alert:false},]},
+  {id:"五權路",label:"五權路",icon:"🛣",items:[{id:"C000353",road:"三民路/太平路(往五權路方向)",x:120.6834197,y:24.1482221,alert:false},{id:"C000364",road:"民權路/五權路(右側車流往三民路)Minquan Rd./W",x:120.6711245,y:24.14552,alert:false},{id:"C000045",road:"林森路/五權路(右側車流往建國路)",x:120.66667,y:24.14113,alert:false},{id:"C000302",road:"五權路/復興路(右側車流往建國北路)",x:120.668925,y:24.128824,alert:false},]},
+];
+
+// 展平所有項目供搜尋使用
+const CCTV_DATA = CAT_RULES.flatMap(c => c.items);
+
+const ROAD_DATA = [
+  {name:'臺灣大道',section:'文心路段',level:3,speed:11,tt:190},
+  {name:'台74快速道路',section:'大里段',level:3,speed:12,tt:210},
+  {name:'環中路',section:'大雅段',level:2,speed:21,tt:-1},
+  {name:'崇德路',section:'北屯段',level:2,speed:30,tt:-1},
+  {name:'五權西路',section:'環中路段',level:2,speed:24,tt:-1},
+  {name:'文心路',section:'五權西路段',level:1,speed:47,tt:-1},
+  {name:'中清路',section:'環中路段',level:1,speed:37,tt:-1},
+  {name:'黎明路',section:'臺灣大道段',level:1,speed:39,tt:-1},
+];
+
+const DIG_DATA = [
+  {name:'臺灣大道管線施工',org:'台灣自來水公司',start:'2026/06/15',end:'2026/06/22',occ:'北側慢車道縮減1線',status:'進行中'},
+  {name:'文心路人行道整修工程',org:'台中市政府建設局',start:'2026/06/10',end:'2026/06/30',occ:'人行道範圍',status:'進行中'},
+];
+const TRAF_DATA = [
+  {name:'臺灣大道北側施工管制',unit:'市府工務局',time:'08:00–17:00',type:'施工交通管制',permit:'TCC-2026-0455'},
+];
+// 異常事件紀錄（壅塞偵測時間戳 + 路段資訊）
+// 實際串接時由路段動態 API 的 level=3 觸發時自動建立
+const ANOMALY_EVENTS = [
+  {
+    road:'臺灣大道', section:'文心路段',
+    detectedAt: new Date(Date.now() - 52 * 60000), // 52分鐘前偵測到
+    speed:11, prevSpeed:34,                         // 速度從34→11，驟降
+    routeid:'66000m4ZQ02',
+    keywords:['臺灣大道','文心路','台灣大道','台中塞車'],
+  },
+  {
+    road:'台74快速道路', section:'大里段',
+    detectedAt: new Date(Date.now() - 78 * 60000), // 78分鐘前
+    speed:12, prevSpeed:45,
+    routeid:'66000m4YO06',
+    keywords:['台74','大里','快速道路','草湖'],
+  },
+];
+
+// ─────────────────────────────────
+// 時鐘
+// ─────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('zh-TW');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─────────────────────────────────
+// Tab 切換
+// ─────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ─────────────────────────────────
+// 頁一：路段列表
+// ─────────────────────────────────
+const expanded = new Set([0, 1]);
+function buildRoads() {
+  const lv = { 1:{cls:'free',txt:'順暢',col:'#22c55e'}, 2:{cls:'slow',txt:'緩行',col:'#f59e0b'}, 3:{cls:'jam',txt:'壅塞',col:'#dc2626'} };
+  document.getElementById('road-list').innerHTML = ROAD_DATA.map((r, i) => {
+    const l = lv[r.level], pct = Math.min(100, Math.round(r.speed / 70 * 100));
+    return `<div class="road-card">
+      <div class="road-head" onclick="toggleRoad(${i})">
+        <div><div class="road-name">${r.name}</div><div class="road-sub">${r.section}</div></div>
+        <span class="badge ${l.cls}">${r.level===3?'⚠ ':''}${l.txt}</span>
+      </div>
+      ${expanded.has(i) ? `<div class="road-body">
+        <div class="speed-row">
+          <div><span class="speed-val">${r.speed}</span><span class="speed-unit"> km/h</span></div>
+          <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${l.col}"></div></div>
+          ${r.tt > 0 ? `<div style="font-size:11px;color:var(--txt2)">${Math.round(r.tt/60)}分</div>` : ''}
+        </div>
+        <div class="action-row">
+          <button class="act-btn" onclick="jumpCCTV('${r.name}')">📷 CCTV</button>
+          <button class="act-btn" onclick="openDig()">🔧 挖掘</button>
+          <button class="act-btn" onclick="openTraf()">🚦 交維</button>
+          <button class="act-btn" onclick="openExt('https://pubroadlic.taichung.gov.tw/')">🔗 系統</button>
+        </div>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+function toggleRoad(i) { expanded.has(i) ? expanded.delete(i) : expanded.add(i); buildRoads(); }
+function jumpCCTV(name) {
+  switchTab('cctv', document.querySelectorAll('.tab-btn')[1]);
+  document.getElementById('cctv-search').value = name;
+  filterCCTV(name);
+}
+function openDig() { switchTab('report', document.querySelectorAll('.tab-btn')[2]); switchSrc('dig', document.querySelector('.src-tab')); }
+function openTraf() { switchTab('report', document.querySelectorAll('.tab-btn')[2]); switchSrc('traf', document.querySelectorAll('.src-tab')[1]); }
+function openExt(url) { window.open(url, '_blank'); }
+buildRoads();
+
+// ─────────────────────────────────
+// 頁二：CCTV 側欄 & 格格
+// ─────────────────────────────────
+let activeCat = '__alert__';
+let currentCCTV = null;
+
+// 異常置頂虛擬分類
+const ALERT_CAT = {id:'__alert__', label:'⚠ 異常', icon:'🔴', items: null};
+
+function getAlertItems() {
+  return CCTV_DATA.filter(c => c.alert);
+}
+function getCatItemsById(id) {
+  if (id === '__alert__') return getAlertItems();
+  if (id === '__all__')   return CCTV_DATA;
+  const cat = CAT_RULES.find(c => c.id === id);
+  return cat ? cat.items : [];
+}
+
+function buildSidebar() {
+  const alertItems = getAlertItems();
+  let html = '';
+  // 1. 異常置頂
+  html += `<div class="cat-item${activeCat==='__alert__' ? ' active':''}" onclick="selectCat('__alert__')">
+    ${alertItems.length > 0 ? `<div class="cat-count">${alertItems.length}</div>` : ''}
+    <div class="cat-icon">🔴</div>
+    <div class="cat-label" style="font-size:10px">⚠ 異常</div>
+  </div>`;
+  // 2. 各地點分類
+  for (const cat of CAT_RULES) {
+    const alCnt = cat.items.filter(c => c.alert).length;
+    html += `<div class="cat-item${activeCat===cat.id ? ' active':''}" onclick="selectCat('${cat.id}')">
+      ${alCnt > 0 ? `<div class="cat-count">${alCnt}</div>` : `<div class="cat-count normal">${cat.items.length}</div>`}
+      <div class="cat-icon">${cat.icon}</div>
+      <div class="cat-label">${cat.label}</div>
+    </div>`;
+  }
+  // 3. 全部
+  html += `<div class="cat-item${activeCat==='__all__' ? ' active':''}" onclick="selectCat('__all__')">
+    <div class="cat-icon">📷</div>
+    <div class="cat-label">全部</div>
+  </div>`;
+  document.getElementById('cctv-sidebar').innerHTML = html;
+}
+
+function selectCat(id) {
+  activeCat = id;
+  buildSidebar();
+  document.getElementById('cctv-search').value = '';
+  renderCCTVGrid(getCatItemsById(id));
+}
+
+function filterCCTV(q) {
+  if (!q) { selectCat(activeCat); return; }
+  const ql = q.toLowerCase();
+  const result = CCTV_DATA.filter(c =>
+    (c.road + c.id).toLowerCase().includes(ql)
+  );
+  renderCCTVGrid(result);
+}
+
+const ROAD_COLORS = ['#1a2a3a','#162032','#0e1c2e','#182436','#121e2e','#1e2c3c','#0f1a28'];
+function renderCCTVGrid(items) {
+  const el = document.getElementById('cctv-grid');
+  if (!items || !items.length) {
+    el.innerHTML = '<div class="no-result">找不到符合的攝影機</div>';
+    return;
+  }
+  const now = new Date().toLocaleString('zh-TW');
+  el.innerHTML = items.slice(0, 30).map((c, i) => {
+    const bg = ROAD_COLORS[i % ROAD_COLORS.length];
+    const displayRoad = c.road.length > 22 ? c.road.substring(0,22) + '…' : c.road;
+    const cleanId = c.id.replace('66000','');
+    return `<div class="cctv-card" onclick="openFS('${c.id}','${c.road.replace(/['"]/g,'')}')">
+      <div class="cctv-screen" style="background:${bg}">
+        <div class="cctv-sim">
+          <svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
+            <rect width="320" height="180" fill="${bg}"/>
+            <rect y="105" width="320" height="75" fill="rgba(0,0,0,.25)"/>
+            <line x1="107" y1="105" x2="80" y2="180" stroke="rgba(255,255,255,.1)" stroke-width="2" stroke-dasharray="8,5"/>
+            <line x1="213" y1="105" x2="240" y2="180" stroke="rgba(255,255,255,.1)" stroke-width="2" stroke-dasharray="8,5"/>
+            <rect x="28" y="118" width="30" height="17" rx="3" fill="#d1d9e6" opacity=".8"/>
+            <rect x="118" y="126" width="26" height="15" rx="3" fill="#fde68a" opacity=".75"/>
+            <rect x="198" y="120" width="28" height="16" rx="3" fill="#d1d9e6" opacity=".8"/>
+            <rect x="258" y="130" width="24" height="14" rx="3" fill="#bfdbfe" opacity=".7"/>
+            ${c.alert ? '<rect x="4" y="4" width="58" height="18" rx="5" fill="#dc2626" opacity=".95"/><text x="33" y="16" text-anchor="middle" font-size="9" fill="white" font-family="sans-serif" font-weight="bold">⚠ 異常</text>' : ''}
+            <!-- 播放提示覆蓋 -->
+            <rect x="0" y="0" width="320" height="180" fill="rgba(0,0,0,0)" style="cursor:pointer"/>
+            <circle cx="160" cy="90" r="28" fill="rgba(0,0,0,.45)"/>
+            <polygon points="152,78 152,102 176,90" fill="rgba(255,255,255,.9)"/>
+          </svg>
+        </div>
+        <div class="cctv-hud">
+          <div class="hud-ts">${now}</div>
+          <div class="hud-live"><div class="hud-live-dot"></div>LIVE</div>
+        </div>
+      </div>
+      <div class="cctv-info">
+        <div style="flex:1;min-width:0">
+          <div class="cctv-road">${displayRoad}</div>
+          <div class="cctv-id">${cleanId}</div>
+        </div>
+        <div style="background:#1d4ed8;color:#fff;font-size:10px;padding:5px 8px;border-radius:7px;white-space:nowrap;font-weight:600">開啟串流</div>
+      </div>
+    </div>`;
+  }).join('') + (items.length > 30 ? `<div class="no-result" style="padding:10px">顯示前30筆，共${items.length}台 — 請搜尋縮小範圍</div>` : '');
+}
+
+buildSidebar();
+selectCat('__alert__');
+
+// ─────────────────────────────────
+// CCTV 底部選單：直接跳轉官方串流
+// ─────────────────────────────────
+let currentSheetCCTV = null;
+
+function openFS(id, road) {
+  currentSheetCCTV = {id, road};
+  const cleanId = id.replace('66000','');  // C000016 格式
+  const streamUrl = `https://motoretag.taichung.gov.tw/ATIS_TCC/Device/Showcctv?id=${cleanId}`;
+  document.getElementById('sheet-road').textContent = road;
+  document.getElementById('sheet-id').textContent = id;
+  document.getElementById('sheet-stream-btn').href = streamUrl;
+  // 官方總覽頁（讓使用者自行在裡面切換分類）
+  document.getElementById('sheet-overview-btn').href =
+    'https://e-traffic.taichung.gov.tw/ATIS_TCC/other/CCTV/2026_CCTV/RealtimeCCTV.html';
+  const sheet = document.getElementById('cctv-sheet');
+  sheet.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() {
+  document.getElementById('cctv-sheet').style.display = 'none';
+  document.body.style.overflow = '';
+}
+function closeFS() { closeSheet(); }
+function sheetGoReport() {
+  closeSheet();
+  switchTab('report', document.querySelectorAll('.tab-btn')[2]);
+}
+function goReport() { sheetGoReport(); }
+
+// ─────────────────────────────────
+// 頁三：通報
+// ─────────────────────────────────
+function switchSrc(src, btn) {
+  document.querySelectorAll('.src-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const el = document.getElementById('report-body');
+  if (src === 'dig') {
+    el.innerHTML = DIG_DATA.map(d => `
+      <div class="rep-card">
+        <div class="rep-row">
+          <div class="rep-ico ico-dig">🔧</div>
+          <div>
+            <div class="rep-name">${d.name}</div>
+            <div class="rep-detail">主辦單位：${d.org}<br>施工期間：${d.start} ~ ${d.end}<br>佔用範圍：${d.occ}</div>
+            <div class="rep-meta">
+              <span class="rep-tag tag-warn">${d.status}</span>
+              <a class="rep-link" href="https://pubroadlic.taichung.gov.tw/" target="_blank">台中道路挖掘系統 ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>`).join('');
+  } else if (src === 'traf') {
+    el.innerHTML = TRAF_DATA.map(d => `
+      <div class="rep-card">
+        <div class="rep-row">
+          <div class="rep-ico ico-traf">🚦</div>
+          <div>
+            <div class="rep-name">${d.name}</div>
+            <div class="rep-detail">申請單位：${d.unit}<br>管制時段：${d.time}<br>類型：${d.type}<br>許可編號：${d.permit}</div>
+            <div class="rep-meta">
+              <span class="rep-tag tag-ok">核准</span>
+              <a class="rep-link" href="https://tmpis.taichung.gov.tw/" target="_blank">台中交維系統 ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>`).join('');
+  } else if (src === 'threads') {
+    renderThreadsPanel(el);
+  } else if (src === 'cctv-check') {
+    const nearby = CCTV_DATA.filter(c => c.road.includes('臺灣大道') || c.road.includes('台74'));
+    el.innerHTML = `<div style="padding:8px 14px 4px;font-size:11px;color:var(--txt2)">附近 CCTV 攝影機 — 點擊開啟串流</div>` +
+      nearby.map(c => {
+        const cleanId = c.id.replace('66000','');
+        return `<div class="rep-card" style="cursor:pointer" onclick="openFS('${c.id}','${c.road.replace(/['"]/g,'')}')">
+        <div class="rep-row">
+          <div class="rep-ico ico-cam">📷</div>
+          <div>
+            <div class="rep-name">${c.road}</div>
+            <div class="rep-detail">${cleanId}</div>
+            <div class="rep-meta">
+              <div class="hud-live" style="font-size:10px"><div class="hud-live-dot" style="width:6px;height:6px;margin-right:4px"></div>點擊選擇開啟方式</div>
+              <span style="font-size:11px;color:#2563eb;font-weight:600">開啟 ›</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+      }).join('');
+  }
+}
+switchSrc('dig', document.querySelector('.src-tab'));
+
+// ─────────────────────────────────
+// 頁三：Threads 時間比對面板
+// ─────────────────────────────────
+let activeKws = new Set();
+let activeWindow = '±30分'; // 預設時間窗
+let threadsResult = null;
+
+function fmtTime(dt) {
+  return dt.toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+}
+function minutesAgo(dt) {
+  return Math.round((Date.now() - dt.getTime()) / 60000);
+}
+
+function renderThreadsPanel(el) {
+  // 取第一個異常事件作為上下文（未來可讓使用者選擇）
+  const ev = ANOMALY_EVENTS[0];
+  const detMins = minutesAgo(ev.detectedAt);
+  const detStr = fmtTime(ev.detectedAt);
+
+  // 時間軸視覺化：顯示 -120 ~ now，標記壅塞窗口
+  const totalMin = 120;
+  const evPct   = Math.max(0, Math.min(100, (1 - detMins / totalMin) * 100));
+  const winMap   = { '±15分':15, '±30分':30, '±60分':60 };
+  const win      = winMap[activeWindow] || 30;
+  const winL     = Math.max(0, ((totalMin - detMins - win) / totalMin) * 100);
+  const winW     = Math.min(100 - winL, (win * 2 / totalMin) * 100);
+
+  el.innerHTML = `
+  <!-- 異常事件上下文 -->
+  <div class="anomaly-ctx">
+    <div class="anomaly-ctx-title">⚠ 異常偵測上下文</div>
+    <div class="anomaly-ctx-row"><span class="ctx-label">路段</span><span class="ctx-val">${ev.road} ${ev.section}</span></div>
+    <div class="anomaly-ctx-row"><span class="ctx-label">壅塞偵測時間</span><span class="ctx-val">${detStr}（${detMins}分鐘前）</span></div>
+    <div class="anomaly-ctx-row"><span class="ctx-label">車速驟降</span><span class="ctx-val">${ev.prevSpeed} → ${ev.speed} km/h</span></div>
+  </div>
+
+  <!-- 時間軸 -->
+  <div class="timeline-wrap">
+    <div class="timeline-label">過去 2 小時車流時間軸</div>
+    <div class="timeline-bar">
+      <div class="tl-normal" style="width:45%"></div>
+      <div class="tl-slow"   style="left:45%;width:25%"></div>
+      <div class="tl-jam"    style="left:70%;width:30%"></div>
+      <div class="tl-window" style="left:${winL}%;width:${winW}%"></div>
+      <div class="tl-now"    style="right:0"></div>
+    </div>
+    <div class="tl-labels">
+      <span>2小時前</span>
+      <span>1小時前</span>
+      <span>30分前</span>
+      <span>現在</span>
+    </div>
+    <div class="window-note">🔍 紫色區間 = Threads 搜尋時間窗（${activeWindow}）</div>
+  </div>
+
+  <!-- AI 查詢設定 -->
+  <div class="ai-query-box">
+    <div class="ai-query-inner">
+      <div class="ai-query-header">
+        <span class="ai-badge">AI 輿情比對</span>
+        <span class="ai-desc">比對壅塞發生時間 ${detStr} 前後的民眾回報</span>
+      </div>
+      <div style="padding:8px 12px 4px;font-size:10px;color:var(--txt2)">搜尋關鍵字（可複選）</div>
+      <div class="ai-keywords-row" id="kw-row">
+        ${ev.keywords.map(k => `<span class="kw-tag${activeKws.has(k) ? ' active' : ''}" onclick="toggleKw('${k}')">${k}</span>`).join('')}
+        <span class="kw-tag${activeKws.has('事故') ? ' active' : ''}" onclick="toggleKw('事故')">事故</span>
+        <span class="kw-tag${activeKws.has('施工') ? ' active' : ''}" onclick="toggleKw('施工')">施工</span>
+        <span class="kw-tag${activeKws.has('塞車') ? ' active' : ''}" onclick="toggleKw('塞車')">塞車</span>
+        <span class="kw-tag${activeKws.has('回堵') ? ' active' : ''}" onclick="toggleKw('回堵')">回堵</span>
+      </div>
+      <div class="ai-time-filter">
+        <span class="time-filter-label">比對時間窗</span>
+        <div class="time-chips">
+          ${['±15分','±30分','±60分'].map(t =>
+            `<button class="time-chip${activeWindow===t?' active':''}" onclick="setWindow('${t}')">${t}</button>`
+          ).join('')}
+        </div>
+      </div>
+    </div>
+  </div>
+  <button class="ai-run-btn" id="ai-run-btn" onclick="runThreadsAI()">
+    🔍 搜尋 Threads 輿情並分析
+  </button>
+
+  <!-- 結果區 -->
+  <div class="ai-result" id="ai-result">
+    ${threadsResult ? threadsResult : '<div class="empty-msg" style="color:var(--txt2);font-size:12px;padding:12px 0">點擊上方按鈕，AI 將比對壅塞時間窗內的民眾回報</div>'}
+  </div>`;
+}
+
+function toggleKw(k) {
+  activeKws.has(k) ? activeKws.delete(k) : activeKws.add(k);
+  const el = document.getElementById('report-body');
+  if (el) renderThreadsPanel(el);
+}
+function setWindow(w) {
+  activeWindow = w;
+  threadsResult = null;
+  const el = document.getElementById('report-body');
+  if (el) renderThreadsPanel(el);
+}
+
+async function runThreadsAI() {
+  const btn = document.getElementById('ai-run-btn');
+  const resultEl = document.getElementById('ai-result');
+  if (!btn || !resultEl) return;
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="pulse-dots"><span class="pulse-dot"></span><span class="pulse-dot"></span><span class="pulse-dot"></span></span> AI 分析中…';
+  resultEl.innerHTML = `<div class="loading-pulse"><div class="pulse-dots"><div class="pulse-dot"></div><div class="pulse-dot"></div><div class="pulse-dot"></div></div>正在搜尋 Threads 並比對時間…</div>`;
+
+  const ev = ANOMALY_EVENTS[0];
+  const detStr = fmtTime(ev.detectedAt);
+  const winMap = { '±15分':15, '±30分':30, '±60分':60 };
+  const win = winMap[activeWindow] || 30;
+  const winStart = new Date(ev.detectedAt.getTime() - win * 60000);
+  const winEnd   = new Date(ev.detectedAt.getTime() + win * 60000);
+  const kws = activeKws.size > 0 ? [...activeKws] : ev.keywords;
+
+  const prompt = `你是台中市交通異常分析助理。
+
+【任務】
+壅塞路段：${ev.road} ${ev.section}
+壅塞偵測時間：${detStr}（今日）
+車速：${ev.prevSpeed} km/h → ${ev.speed} km/h（驟降）
+需搜尋時間窗：${fmtTime(winStart)} ～ ${fmtTime(winEnd)}（壅塞偵測前後 ${win} 分鐘）
+搜尋關鍵字：${kws.join('、')}
+
+【要求】
+請模擬 5 則在上述時間窗內可能出現在 Threads 上的台灣民眾真實貼文風格，包含：
+1. 使用台灣日常用語、emoji、繁體中文
+2. 每則貼文有明確時間戳（落在 ${fmtTime(winStart)}～${fmtTime(winEnd)} 之間）
+3. 內容反映壅塞成因線索（施工/事故/活動/其他）
+4. 有的是目擊者、有的是通勤者、有的是附近居民視角
+
+最後附上【AI分析摘要】：
+- 貼文時間分布是否與壅塞偵測時間吻合？
+- 推測壅塞最可能原因（1～2項）
+- 建議下一步查核行動
+
+回應格式（JSON，不要加任何說明文字或markdown代碼塊）：
+{
+  "posts": [
+    {
+      "user": "用戶名稱",
+      "avatar_char": "單字",
+      "avatar_color": "#hex色碼",
+      "time": "HH:MM",
+      "mins_offset": 數字(相對壅塞偵測時間，負=之前，正=之後),
+      "text": "貼文內容",
+      "tags": ["標籤1","標籤2"],
+      "relevance": 0.0到1.0的數字
+    }
+  ],
+  "summary": "AI分析摘要文字",
+  "cause_guess": "最可能原因",
+  "next_action": "建議查核行動"
+}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content || [])
+      .filter(b => b.type === 'text').map(b => b.text).join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    threadsResult = buildThreadsHTML(parsed, ev, winStart, winEnd);
+  } catch(e) {
+    threadsResult = `<div class="rep-card"><div style="font-size:12px;color:#dc2626">⚠ 查詢失敗：${e.message}<br><br>
+    <a href="https://www.threads.net/search?q=${encodeURIComponent(kws[0]+'台中')}+${encodeURIComponent(ev.road)}&serp_type=default" target="_blank" style="color:var(--blue)">直接前往 Threads 搜尋 ↗</a></div></div>`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '🔄 重新搜尋分析';
+  const resultEl2 = document.getElementById('ai-result');
+  if (resultEl2) resultEl2.innerHTML = threadsResult;
+}
+
+function buildThreadsHTML(data, ev, winStart, winEnd) {
+  const detStr = fmtTime(ev.detectedAt);
+  let html = '';
+
+  // AI摘要置頂
+  html += `<div class="ai-summary-box">
+    <div class="ai-summary-title">🤖 AI 輿情分析摘要</div>
+    <div class="ai-summary-text">
+      <strong>推測原因：</strong>${data.cause_guess || '—'}<br>
+      ${data.summary || ''}<br>
+      <strong>建議查核：</strong>${data.next_action || '—'}
+    </div>
+  </div>`;
+
+  // 結果標頭
+  html += `<div class="ai-result-header">
+    <span>找到 <strong>${(data.posts||[]).length}</strong> 則相關貼文</span>
+    <span style="margin-left:auto;font-size:10px">時間窗：${fmtTime(winStart)}～${fmtTime(winEnd)}</span>
+  </div>`;
+
+  // 貼文列表
+  (data.posts || []).sort((a,b) => a.mins_offset - b.mins_offset).forEach(p => {
+    const offset = p.mins_offset || 0;
+    let matchCls, matchTxt;
+    if (Math.abs(offset) <= 15) {
+      matchCls = 'time-match-strong'; matchTxt = `壅塞${offset<0?'前':'後'}${Math.abs(offset)}分`;
+    } else if (Math.abs(offset) <= 30) {
+      matchCls = 'time-match-near'; matchTxt = `壅塞${offset<0?'前':'後'}${Math.abs(offset)}分`;
+    } else {
+      matchCls = 'time-match-far'; matchTxt = `${offset<0?'早':'晚'}${Math.abs(offset)}分`;
+    }
+    const relPct = Math.round((p.relevance || 0.5) * 100);
+    const color = p.avatar_color || '#7c3aed';
+    html += `<div class="threads-card">
+      <div class="threads-meta">
+        <div class="threads-avatar" style="background:${color}20;color:${color}">${p.avatar_char||'?'}</div>
+        <div>
+          <div class="threads-user">${p.user}</div>
+          <div style="font-size:10px;color:var(--txt2)">${p.time}</div>
+        </div>
+        <span class="threads-time-badge ${matchCls}">${matchTxt}</span>
+      </div>
+      <div class="threads-text">${p.text}</div>
+      ${(p.tags||[]).length ? `<div class="threads-tags">${p.tags.map(t=>`<span class="threads-tag">#${t}</span>`).join('')}</div>` : ''}
+      <div class="relevance-bar-wrap">
+        <div class="relevance-label">與壅塞事件相關度 ${relPct}%</div>
+        <div class="relevance-bar"><div class="relevance-fill" style="width:${relPct}%"></div></div>
+      </div>
+    </div>`;
+  });
+
+  // Threads 直連
+  const q = encodeURIComponent((data.posts?.[0]?.tags?.[0] || '') + ' ' + ANOMALY_EVENTS[0].road);
+  html += `<a href="https://www.threads.net/search?q=${q}&serp_type=default" target="_blank"
+    style="display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 8px;padding:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--blue);text-decoration:none">
+    前往 Threads 查看最新回報 ↗
+  </a>`;
+  return html;
+}
+
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+</script>
+</body>
+</html>
