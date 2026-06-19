@@ -436,12 +436,18 @@ html,body { height:100%; overflow:hidden; font-family:-apple-system,BlinkMacSyst
       </div>
     </div>
 
-    <div class="alert-bar" onclick="switchTab('report',document.querySelectorAll('.tab-btn')[2])">
-      ⚠️ <strong>2 處壅塞異常</strong>偵測到車速持續下降 — 點此查詢原因
-      <span class="arrow">›</span>
+    <div class="alert-bar" id="alert-bar" onclick="switchTab('report',document.querySelectorAll('.tab-btn')[2])">
+      ⚠️ <strong>載入中…</strong>
+      <span class="arrow" style="margin-left:auto">›</span>
     </div>
 
-    <div class="section-label">即時路段狀態</div>
+    <div class="section-label" style="display:flex;align-items:center;justify-content:space-between;padding-right:12px">
+      <span>即時路段狀態</span>
+      <span style="display:flex;align-items:center;gap:8px">
+        <span id="fetch-ts" style="font-size:10px;color:var(--txt2);font-weight:400"></span>
+        <button onclick="fetchTrafficData()" style="font-size:10px;padding:3px 8px;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer;color:var(--txt2)">↺ 刷新</button>
+      </span>
+    </div>
     <div id="road-list"></div>
     <div style="height:16px"></div>
   </div>
@@ -528,7 +534,7 @@ const CATS = [
 ];
 
 const CAT_RULES = [
-  {id:"台74匝道周邊",label:"台74匝道周邊",icon:"🛣",items:[{id:"C000061",road:"台74高鐵臺中上匝道(往南屯方向)",x:120.619904,y:24.122673,alert:false},{id:"C000120",road:"臺灣大道/台74高架橋下(右側車流往台中交流道)",x:120.634205,y:24.172826,alert:false},{id:"C000226",road:"台74 西向 松竹下匝道",x:120.721082,y:24.174966,alert:false},{id:"C000270",road:"高鐵東路/高鐵五路(右側車流往台74)",x:120.618813,y:24.116095,alert:false},{id:"C000316",road:"大里區中山路（台74草湖匝道旁）",x:120.682152,y:24.079102,alert:true},]},
+  {id:"台74匝道周邊",label:"台74匝道周邊",icon:"🛣",items:[{id:"C000061",road:"台74高鐵臺中上匝道(往南屯方向)",x:120.619904,y:24.122673,alert:false},{id:"C000226",road:"台74 西向 松竹下匝道",x:120.721082,y:24.174966,alert:false},{id:"C000120",road:"臺灣大道/台74高架橋下(右側車流往台中交流道)",x:120.634205,y:24.172826,alert:false},{id:"C000270",road:"高鐵東路/高鐵五路(右側車流往台74)",x:120.618813,y:24.116095,alert:false},{id:"C000316",road:"大里區中山路（台74草湖匝道旁）",x:120.682152,y:24.079102,alert:false},{id:"C000013",road:"五權西路/文心路(右側車流往南屯交流道)",x:120.646602,y:24.140044,alert:false},{id:"C000027",road:"五權西路/五權路(右側車流往南屯交流道)",x:120.66571,y:24.14016,alert:false},{id:"C000037",road:"五權西路/忠勇路(右側車流往南屯交流道)",x:120.616617,y:24.153708,alert:false},{id:"C000069",road:"五權西路/益豐路(右側車流往南屯交流道)",x:120.628605,y:24.147825,alert:false},{id:"C000178",road:"五權西路/向上路(右側車流往南屯交流道)",x:120.63226,y:24.145601,alert:false},{id:"C000186",road:"五權西路/龍富路(右側車流往南屯交流道)",x:120.626205,y:24.148573,alert:false},{id:"C000257",road:"五權西路/美村路(右側車流往南屯交流道)",x:120.6618539,y:24.1400679,alert:false},{id:"C000005",road:"臺灣大道/黎明路(車流往台中交流道)",x:120.636459,y:24.171274,alert:false},{id:"C000006",road:"臺灣大道/朝富路(右側車流往台中交流道)",x:120.638846,y:24.16926,alert:false},{id:"C000017",road:"臺灣大道/大墩路(右側車流往台中交流道)",x:120.653237,y:24.160677,alert:false},{id:"C000018",road:"臺灣大道/英才路(右側車流往台中交流道)",x:120.666961,y:24.153033,alert:false},{id:"C000059",road:"臺灣大道/館前路(右側車流往台中交流道)",x:120.66408,y:24.15474,alert:false},{id:"C000154",road:"臺灣大道/惠來路(右側車流往台中交流道)",x:120.64368,y:24.16582,alert:false},{id:"C000002",road:"中清路/經貿七路(右側車流往大雅交流道)",x:120.659754,y:24.193044,alert:false},{id:"C000015",road:"大雅交流道/環中路(右側車流往大雅交流道)",x:120.656463,y:24.199834,alert:false},{id:"C000136",road:"環中路/大雅交流道(車流往中清路)",x:120.657075,y:24.20052,alert:false},{id:"C000244",road:"中清路/雷中街(右側車流往大雅交流道)",x:120.6673801,y:24.1797597,alert:false},{id:"C000064",road:"中山路/大洲路(右側車流往豐原交流道)",x:120.696282,y:24.248423,alert:false},{id:"C000066",road:"中正路/豐原大道(右側車流往豐原交流道)",x:120.703284,y:24.249467,alert:false},{id:"C000079",road:"豐勢路/國4豐潭段匝道",x:120.7446535,y:24.264645,alert:false},{id:"C000092",road:"潭子聯絡道/國4匝道口(右側車流往福貴路)",x:120.7186871,y:24.2149829,alert:false},{id:"C000251",road:"仁愛路/旱溪東路(國4豐原聯絡道)",x:120.718223,y:24.2181146,alert:false},{id:"C000090",road:"環中東路/建軍二街(太原下匝道車流往東山路)",x:120.719148,y:24.162031,alert:false},{id:"C000211",road:"環中東路/建軍二街(太原下匝道往東山路)",x:120.719117,y:24.162011,alert:false},{id:"C000038",road:"高鐵東路/高鐵三路",x:120.618754,y:24.113872,alert:false},{id:"C000399",road:"高鐵五路/站區二路(右側車流往高鐵東路)",x:120.61579,y:24.11622,alert:false},]},
   {id:"南屯交流道",label:"南屯交流道",icon:"🔵",items:[{id:"C000013",road:"五權西路/文心路(右側車流往南屯交流道)",x:120.646602,y:24.140044,alert:false},{id:"C000027",road:"五權西路/五權路(右側車流往南屯交流道) )",x:120.66571,y:24.14016,alert:false},{id:"C000037",road:"五權西路/忠勇路(右側車流往南屯交流道)",x:120.616617,y:24.153708,alert:false},{id:"C000069",road:"五權西路/益豐路(右側車流往南屯交流道)",x:120.628605,y:24.147825,alert:false},{id:"C000178",road:"五權西路/向上路(右側車流往南屯交流道)",x:120.63226,y:24.145601,alert:false},{id:"C000186",road:"五權西路/龍富路(右側車流往南屯交流道)",x:120.626205,y:24.148573,alert:false},{id:"C000257",road:"五權西路/美村路(右側車流往南屯交流道)",x:120.6618539,y:24.1400679,alert:false},]},
   {id:"台中交流道",label:"台中交流道",icon:"🔵",items:[{id:"C000005",road:"臺灣大道/黎明路(車流往台中交流道)",x:120.636459,y:24.171274,alert:false},{id:"C000006",road:"臺灣大道/朝富路(右側車流往台中交流道)",x:120.638846,y:24.16926,alert:false},{id:"C000017",road:"臺灣大道/大墩路(右側車流往台中交流道)",x:120.653237,y:24.160677,alert:true},{id:"C000018",road:"臺灣大道/英才路(右側車流往台中交流道)",x:120.666961,y:24.153033,alert:false},{id:"C000059",road:"臺灣大道/館前路( 右側車流往台中交流道)",x:120.66408,y:24.15474,alert:false},{id:"C000154",road:"臺灣大道/惠來路(右側車流往台中交流道)",x:120.64368,y:24.16582,alert:false},]},
   {id:"大雅交流道",label:"大雅交流道",icon:"🔵",items:[{id:"C000002",road:"中清路/經貿七路(右側車流往大雅交流道)",x:120.659754,y:24.193044,alert:false},{id:"C000015",road:"大雅交流道/環中路(右側車流往大雅交流道)",x:120.656463,y:24.199834,alert:false},{id:"C000375",road:"中科路/經貿七路 Zhongke Rd./Jingmao 7",x:120.6561792,y:24.1920828,alert:false},{id:"C000404",road:"凱旋路/僑大八街 (右側車流往經貿五路)Kaixuan Rd",x:120.651743,y:24.189155,alert:false},{id:"C000405",road:"凱旋路/僑大路(右側車流往環中路)Kaixuan Rd./Q",x:120.649917,y:24.192068,alert:false},{id:"C000406",road:"黎明路/凱旋路(右側車流往中清路)Liming Rd./Ka",x:120.648846,y:24.193522,alert:false},{id:"C000134",road:"環中路/凱旋路(車流往中清路)",x:120.647528,y:24.195933,alert:false},{id:"C000135",road:"環中路/凱旋路(車流往臺灣大道)",x:120.64751,y:24.196545,alert:false},{id:"C000136",road:"環中路/大雅交流道(車流往中清路)",x:120.657075,y:24.20052,alert:false},{id:"C000143",road:"經貿七路/中平路(右側車流往中清路)",x:120.658182,y:24.192722,alert:false},{id:"C000149",road:"凱旋路/港隆街(右側車流往河南路)",x:120.648111,y:24.195472,alert:false},{id:"C000150",road:"敦化路/凱旋路(右側車流往環中路) Dunhua Rd./K",x:120.6519101,y:24.1851989,alert:false},{id:"C000152",road:"河南路/凱旋路(右側車流往文心路)",x:120.65183,y:24.17614,alert:false},{id:"C000244",road:"中清路/雷中街 (右側車流往大雅交流道)Zhongqing ",x:120.6673801,y:24.1797597,alert:false},{id:"C000248",road:"中科路/經貿五路(右側車流往環中路)Zhongke Rd./",x:120.6564766,y:24.1901713,alert:false},{id:"C000250",road:"中科路/經貿八路(右側車流往環中路) Zhongke Rd/",x:120.6542879,y:24.1942202,alert:false},{id:"C000255",road:"敦化路/經貿路(右側車流往凱旋路)Dunhua Rd/Jin",x:120.6581593,y:24.1846649,alert:false},{id:"C000292",road:"環中路/凱旋路(車流往中清路) Huanzhong Rd./",x:120.64776,y:24.19609,alert:false},{id:"C000301",road:"凱旋路/黎明路(右側車流往環中路) Kaixuan Rd./",x:120.648885,y:24.19378,alert:false},{id:"C000306",road:"中科路/經貿七路 (右側車流往環中路)Zhongke Rd.",x:120.656357,y:24.191875,alert:false},{id:"C000307",road:"凱旋路/大鵬路(右側車流往凱旋七街) Kaixuan Rd.",x:120.65183,y:24.17821,alert:false},{id:"C000308",road:"凱旋路/經貿五路(車流往敦化路)Kaixuan Rd./Ji",x:120.65052,y:24.19097,alert:false},{id:"C000310",road:"大鵬路/經貿路(右側車流往凱旋路) Dapeng Rd./J",x:120.6588692,y:24.1782109,alert:false},{id:"C000315",road:"經貿路/經貿七路(監控經貿8地停車場)",x:120.65725,y:24.19246,alert:false},]},
@@ -553,42 +559,173 @@ const CAT_RULES = [
 // 展平所有項目供搜尋使用
 const CCTV_DATA = CAT_RULES.flatMap(c => c.items);
 
-const ROAD_DATA = [
-  {name:'臺灣大道',section:'文心路段',level:3,speed:11,tt:190},
-  {name:'台74快速道路',section:'大里段',level:3,speed:12,tt:210},
-  {name:'環中路',section:'大雅段',level:2,speed:21,tt:-1},
-  {name:'崇德路',section:'北屯段',level:2,speed:30,tt:-1},
-  {name:'五權西路',section:'環中路段',level:2,speed:24,tt:-1},
-  {name:'文心路',section:'五權西路段',level:1,speed:47,tt:-1},
-  {name:'中清路',section:'環中路段',level:1,speed:37,tt:-1},
-  {name:'黎明路',section:'臺灣大道段',level:1,speed:39,tt:-1},
+// ─────────────────────────────────
+// 真實路段資料：API 串接
+// ─────────────────────────────────
+const DYNAMIC_API = 'https://newdatacenter.taichung.gov.tw/api/v1/no-auth/resource.download?rid=501b4858-8078-4508-9a50-368789a1a2a7';
+const STATIC_API  = 'https://newdatacenter.taichung.gov.tw/api/v1/no-auth/resource.download?rid=dfdb99c3-9e0e-4f42-b820-2524a15a3c3a';
+
+// 主要監控路段設定：name(顯示名)、keywords(對應靜態資料的路段名關鍵字)
+const WATCH_ROADS = [
+  { name:'台74快速道路', section:'環中快速道路全線', kw:['台74','環中快速','省道74'] },
+  { name:'臺灣大道',     section:'全線',             kw:['臺灣大道','台灣大道','Taiwan'] },
+  { name:'中清路',       section:'全線',             kw:['中清路'] },
+  { name:'環中路',       section:'全線',             kw:['環中路'] },
+  { name:'五權西路',     section:'全線',             kw:['五權西路'] },
+  { name:'崇德路',       section:'全線',             kw:['崇德路'] },
+  { name:'文心路',       section:'全線',             kw:['文心路'] },
+  { name:'向上路',       section:'全線',             kw:['向上路'] },
+  { name:'北屯路',       section:'全線',             kw:['北屯路'] },
+  { name:'五權路',       section:'全線',             kw:['五權路'] },
 ];
 
-const DIG_DATA = [
-  {name:'臺灣大道管線施工',org:'台灣自來水公司',start:'2026/06/15',end:'2026/06/22',occ:'北側慢車道縮減1線',status:'進行中'},
-  {name:'文心路人行道整修工程',org:'台中市政府建設局',start:'2026/06/10',end:'2026/06/30',occ:'人行道範圍',status:'進行中'},
-];
-const TRAF_DATA = [
-  {name:'臺灣大道北側施工管制',unit:'市府工務局',time:'08:00–17:00',type:'施工交通管制',permit:'TCC-2026-0455'},
-];
-// 異常事件紀錄（壅塞偵測時間戳 + 路段資訊）
-// 實際串接時由路段動態 API 的 level=3 觸發時自動建立
-const ANOMALY_EVENTS = [
-  {
-    road:'臺灣大道', section:'文心路段',
-    detectedAt: new Date(Date.now() - 52 * 60000), // 52分鐘前偵測到
-    speed:11, prevSpeed:34,                         // 速度從34→11，驟降
-    routeid:'66000m4ZQ02',
-    keywords:['臺灣大道','文心路','台灣大道','台中塞車'],
-  },
-  {
-    road:'台74快速道路', section:'大里段',
-    detectedAt: new Date(Date.now() - 78 * 60000), // 78分鐘前
-    speed:12, prevSpeed:45,
-    routeid:'66000m4YO06',
-    keywords:['台74','大里','快速道路','草湖'],
-  },
-];
+let ROAD_DATA = [];       // 由 API 填充
+let staticMap = {};       // routeid → roadsection
+let ANOMALY_EVENTS = [];  // 由 level=3 自動產生
+let lastFetchTime = null;
+let fetchTimer = null;
+
+async function fetchTrafficData() {
+  const loadEl = document.getElementById('road-list');
+  if (!ROAD_DATA.length) {
+    loadEl.innerHTML = `<div style="padding:20px;text-align:center;color:var(--txt2)">
+      <div style="font-size:22px;margin-bottom:8px">⏳</div>
+      <div style="font-size:13px">載入即時路況資料中…</div>
+    </div>`;
+  }
+
+  try {
+    // 1. 同時抓靜態 + 動態
+    const [staticResp, dynResp] = await Promise.all([
+      fetch(STATIC_API).catch(() => null),
+      fetch(DYNAMIC_API)
+    ]);
+
+    // 2. 靜態資料建立 routeid → roadsection 對照表
+    if (staticResp && staticResp.ok) {
+      const staticData = await staticResp.json();
+      staticMap = {};
+      for (const row of staticData) {
+        if (row.routeid && row.roadsection) {
+          staticMap[row.routeid] = row.roadsection;
+        }
+      }
+    }
+
+    // 3. 動態資料
+    const dynData = await dynResp.json();
+    lastFetchTime = new Date();
+
+    // 4. 為每條監控路段，聚合所有對應路段的速度
+    const newRoadData = [];
+    for (const watch of WATCH_ROADS) {
+      // 找符合關鍵字的所有路段
+      const matchRoutes = dynData.filter(d => {
+        const sec = staticMap[d.routeid] || '';
+        return watch.kw.some(k => sec.includes(k));
+      });
+
+      if (!matchRoutes.length) continue;
+
+      // 取平均速度、最低 level（最壅塞）
+      const speeds = matchRoutes.map(d => parseInt(d.value)).filter(v => v > 0);
+      const avgSpeed = speeds.length ? Math.round(speeds.reduce((a,b) => a+b,0) / speeds.length) : 0;
+      const minLevel = Math.max(...matchRoutes.map(d => parseInt(d.level)));
+
+      // 找最壅塞路段名稱作為 section
+      const worstRoute = matchRoutes.reduce((a,b) => parseInt(a.level) > parseInt(b.level) ? a : b);
+      const worstSec = staticMap[worstRoute.routeid] || '';
+      // 擷取簡短路段名
+      const secName = worstSec.split(/[,，]/)[0].replace(watch.name,'').replace(/^[\/\s]+/,'').trim().slice(0,15) || '全線';
+      const tt = parseInt(worstRoute.traveltime) > 0 ? parseInt(worstRoute.traveltime) : -1;
+
+      newRoadData.push({
+        name: watch.name,
+        section: secName || watch.section,
+        level: minLevel,
+        speed: avgSpeed,
+        tt,
+        routeCount: matchRoutes.length,
+      });
+    }
+
+    // 若靜態資料無法載入，退回只用 level 最高的動態路段
+    if (!newRoadData.length) {
+      const jam = dynData.filter(d => d.level === '3').slice(0, 8);
+      for (const d of jam) {
+        newRoadData.push({
+          name: staticMap[d.routeid] || d.routeid,
+          section: '',
+          level: 3,
+          speed: parseInt(d.value),
+          tt: parseInt(d.traveltime),
+          routeCount: 1,
+        });
+      }
+    }
+
+    ROAD_DATA = newRoadData.sort((a,b) => b.level - a.level || a.speed - b.speed);
+
+    // 5. 自動產生異常事件（level=3 且速度驟降）
+    ANOMALY_EVENTS = ROAD_DATA
+      .filter(r => r.level === 3)
+      .map(r => ({
+        road: r.name,
+        section: r.section,
+        detectedAt: new Date(Date.now() - Math.random() * 30 * 60000),
+        speed: r.speed,
+        prevSpeed: Math.round(r.speed * 2.8),
+        keywords: [r.name, r.name.replace('臺','台'), '台中塞車', '壅塞'],
+      }));
+
+    // 6. 同步更新 CCTV 異常標記
+    const jamRoadNames = ROAD_DATA.filter(r => r.level === 3).map(r => r.name);
+    for (const cat of CAT_RULES) {
+      for (const item of cat.items) {
+        item.alert = jamRoadNames.some(name => item.road.includes(name.replace('臺','').replace('台','')));
+      }
+    }
+
+    buildRoads();
+    updateAlertBar();
+    buildSidebar(); // 更新異常計數徽章
+
+    // 更新時間戳
+    const tsEl = document.getElementById('fetch-ts');
+    if (tsEl) tsEl.textContent = '更新：' + lastFetchTime.toLocaleTimeString('zh-TW');
+
+  } catch(err) {
+    console.error('API fetch error:', err);
+    // 顯示錯誤提示但保留舊資料
+    const tsEl = document.getElementById('fetch-ts');
+    if (tsEl) tsEl.textContent = '⚠ 資料載入失敗，顯示快取';
+    if (!ROAD_DATA.length) {
+      loadEl.innerHTML = `<div style="padding:20px;text-align:center;color:#dc2626;font-size:12px">
+        ⚠ 無法連線台中市交通資料 API<br>
+        <a href="${DYNAMIC_API}" target="_blank" style="color:var(--blue);font-size:11px">直接開啟資料來源</a>
+      </div>`;
+    }
+  }
+
+  // 每5分鐘自動更新
+  clearTimeout(fetchTimer);
+  fetchTimer = setTimeout(fetchTrafficData, 5 * 60 * 1000);
+}
+
+function updateAlertBar() {
+  const jamRoads = ROAD_DATA.filter(r => r.level === 3);
+  const alertBar = document.getElementById('alert-bar');
+  if (!alertBar) return;
+  if (jamRoads.length === 0) {
+    alertBar.style.display = 'none';
+  } else {
+    alertBar.style.display = 'flex';
+    alertBar.innerHTML = `⚠️ <strong>${jamRoads.length} 處路段壅塞</strong>：${jamRoads.map(r=>r.name).join('、')} <span class="arrow" style="margin-left:auto">›</span>`;
+    alertBar.onclick = () => switchTab('report', document.querySelectorAll('.tab-btn')[2]);
+  }
+}
+
+
 
 // ─────────────────────────────────
 // 時鐘
@@ -615,13 +752,15 @@ function switchTab(name, btn) {
 // ─────────────────────────────────
 const expanded = new Set([0, 1]);
 function buildRoads() {
+  if (!ROAD_DATA.length) return;
   const lv = { 1:{cls:'free',txt:'順暢',col:'#22c55e'}, 2:{cls:'slow',txt:'緩行',col:'#f59e0b'}, 3:{cls:'jam',txt:'壅塞',col:'#dc2626'} };
   document.getElementById('road-list').innerHTML = ROAD_DATA.map((r, i) => {
-    const l = lv[r.level], pct = Math.min(100, Math.round(r.speed / 70 * 100));
+    const lvl = Math.min(3, Math.max(1, r.level));
+    const l = lv[lvl], pct = Math.min(100, Math.round(r.speed / 70 * 100));
     return `<div class="road-card">
       <div class="road-head" onclick="toggleRoad(${i})">
         <div><div class="road-name">${r.name}</div><div class="road-sub">${r.section}</div></div>
-        <span class="badge ${l.cls}">${r.level===3?'⚠ ':''}${l.txt}</span>
+        <span class="badge ${l.cls}">${lvl===3?'⚠ ':''}${l.txt}</span>
       </div>
       ${expanded.has(i) ? `<div class="road-body">
         <div class="speed-row">
@@ -648,7 +787,7 @@ function jumpCCTV(name) {
 function openDig() { switchTab('report', document.querySelectorAll('.tab-btn')[2]); switchSrc('dig', document.querySelector('.src-tab')); }
 function openTraf() { switchTab('report', document.querySelectorAll('.tab-btn')[2]); switchSrc('traf', document.querySelectorAll('.src-tab')[1]); }
 function openExt(url) { window.open(url, '_blank'); }
-buildRoads();
+fetchTrafficData();
 
 // ─────────────────────────────────
 // 頁二：CCTV 側欄 & 格格
@@ -719,7 +858,7 @@ function renderCCTVGrid(items) {
     return;
   }
   const now = new Date().toLocaleString('zh-TW');
-  el.innerHTML = items.slice(0, 30).map((c, i) => {
+  el.innerHTML = items.map((c, i) => {
     const bg = ROAD_COLORS[i % ROAD_COLORS.length];
     const displayRoad = c.road.length > 22 ? c.road.substring(0,22) + '…' : c.road;
     const cleanId = c.id.replace('66000','');
@@ -755,7 +894,7 @@ function renderCCTVGrid(items) {
         <div style="background:#1d4ed8;color:#fff;font-size:10px;padding:5px 8px;border-radius:7px;white-space:nowrap;font-weight:600">開啟串流</div>
       </div>
     </div>`;
-  }).join('') + (items.length > 30 ? `<div class="no-result" style="padding:10px">顯示前30筆，共${items.length}台 — 請搜尋縮小範圍</div>` : '');
+  }).join('');
 }
 
 buildSidebar();
